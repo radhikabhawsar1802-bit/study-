@@ -25,8 +25,8 @@ export default defineConfig(() => {
           short_name: 'StudySphere',
           description:
             'Study together in public and private groups, evolve group emblems through cumulative study hours, run live timers, and track daily, weekly, and monthly progress.',
-          theme_color: '#4F46E5',
-          background_color: '#F7F9FC',
+          theme_color: '#F05A28',
+          background_color: '#F5F4F2',
           display: 'standalone',
           orientation: 'portrait',
           start_url: '/',
@@ -54,6 +54,9 @@ export default defineConfig(() => {
           ],
         },
         workbox: {
+          skipWaiting: true,
+          clientsClaim: true,
+          cleanupOutdatedCaches: true,
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2}'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [

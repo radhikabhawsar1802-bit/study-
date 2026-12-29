@@ -1,18 +1,35 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="StudySphere">
   <defs>
-    <linearGradient id="ss-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#2563EB" />
-      <stop offset="55%" stop-color="#4F46E5" />
-      <stop offset="100%" stop-color="#7C3AED" />
+    <linearGradient id="ypt-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF7844" />
+      <stop offset="55%" stop-color="#F05A28" />
+      <stop offset="100%" stop-color="#D94416" />
     </linearGradient>
-    <linearGradient id="ss-core" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#FFFFFF" />
-      <stop offset="100%" stop-color="#DDD6FE" />
+    <linearGradient id="ypt-flame" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFBEB" />
+      <stop offset="100%" stop-color="#FED7AA" />
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="112" fill="url(#ss-bg)" />
-  <circle cx="256" cy="256" r="144" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-opacity="0.95" />
-  <circle cx="256" cy="256" r="60" fill="url(#ss-core)" />
-  <circle cx="364" cy="158" r="29" fill="#BAE6FD" />
-  <circle cx="144" cy="348" r="18" fill="#C4B5FD" fill-opacity="0.9" />
+  <rect width="512" height="512" rx="116" fill="url(#ypt-bg)" />
+  <!-- Stopwatch crown button -->
+  <rect x="218" y="88" width="76" height="28" rx="14" fill="#FFFFFF" fill-opacity="0.96" />
+  <rect x="241" y="110" width="30" height="24" rx="8" fill="#FFFFFF" fill-opacity="0.96" />
+  <!-- Subtle angled side push button -->
+  <rect x="352" y="128" width="38" height="22" rx="11" transform="rotate(42 352 128)" fill="#FFFFFF" fill-opacity="0.88" />
+  <!-- Outer stopwatch ring -->
+  <circle cx="256" cy="284" r="150" fill="#FFFFFF" fill-opacity="0.14" stroke="#FFFFFF" stroke-width="26" />
+  <!-- Minimal inner flame spark (focus & streak) -->
+  <path
+    d="M256 184C284 226 322 249 322 294C322 331 292 360 256 360C220 360 190 331 190 294C190 264 209 240 225 224C226 243 237 253 248 255C240 230 246 205 256 184Z"
+    fill="url(#ypt-flame)"
+  />
+  <!-- Small clock center hands accent inside flame -->
+  <path
+    d="M256 268V304L280 318"
+    fill="none"
+    stroke="#E0481D"
+    stroke-width="18"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
 </svg>
