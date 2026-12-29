@@ -141,10 +141,14 @@ const SESSION_SECRET =
     : crypto.randomBytes(32).toString('hex');
 
 const DEFAULT_AVATARS = new Set([
-  '/src/assets/images/avatar_student_1_1798548192203.jpg',
-  '/src/assets/images/avatar_student_2_1798548192359.jpg',
-  '/src/assets/images/avatar_student_3_1798548192226.jpg',
-  '/src/assets/images/avatar_student_4_1798548193283.jpg',
+  'icon:flame',
+  'icon:lamp',
+  'icon:book',
+  'icon:sprout',
+  'icon:target',
+  'icon:moon',
+  'icon:graduation',
+  'icon:coffee',
 ]);
 
 const SEED_GROUP_IDS = new Set([
@@ -384,8 +388,14 @@ function loadDatabase(): DatabaseSchema {
     }
     parsed.groups = cleanedGroups;
 
-    for (const user of parsed.users) {
+    const defaultIcons = Array.from(DEFAULT_AVATARS);
+    for (let i = 0; i < parsed.users.length; i++) {
+      const user = parsed.users[i];
       if (ensureUserDefaults(user)) dirty = true;
+      if (!user.avatarUrl || user.avatarUrl.includes('/src/assets/images/avatar_student_')) {
+        user.avatarUrl = defaultIcons[i % defaultIcons.length];
+        dirty = true;
+      }
     }
 
     if (parsed.version !== 2) {
@@ -1796,12 +1806,46 @@ async function startServer() {
 
   const isProd = process.env.NODE_ENV === 'production';
   if (!isProd) {
-    const hmrEnabled = process.env.DISABLE_HMR !== 'true';
+    // Vite 8 still injects /@vite/client in middlewareMode even with hmr:false/ws:false
+    // and attempts a WebSocket connection to port 24678, which fails in proxied previews.
+    app.get('/@vite/client', (_req, res) => {
+      res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(
+        [
+          'export class ErrorOverlay extends HTMLElement {}',
+          'export function createHotContext() {',
+          '  return { data: {}, accept() {}, acceptExports() {}, dispose() {}, prune() {}, invalidate() {}, on() {}, off() {}, send() {} };',
+          '}',
+          'export function updateStyle(id, content) {',
+          '  let el = document.querySelector(`style[data-vite-dev-id="${id}"]`);',
+          '  if (!el) {',
+          '    el = document.createElement("style");',
+          '    el.setAttribute("data-vite-dev-id", id);',
+          '    document.head.appendChild(el);',
+          '  }',
+          '  el.textContent = content;',
+          '}',
+          'export function removeStyle(id) {',
+          '  const el = document.querySelector(`style[data-vite-dev-id="${id}"]`);',
+          '  if (el) el.remove();',
+          '}',
+          'export function injectQuery(url, queryToInject) {',
+          '  if (!url || (url[0] !== "." && url[0] !== "/")) return url;',
+          '  const pathname = url.replace(/[?#].*$/, "");',
+          '  const { search, hash } = new URL(url, "http://vite.dev");',
+          '  return `${pathname}?${queryToInject}${search ? "&" + search.slice(1) : ""}${hash || ""}`;',
+          '}',
+        ].join('\n')
+      );
+    });
+
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: hmrEnabled,
-        ws: hmrEnabled ? undefined : false,
+        hmr: false,
+        ws: false,
+        watch: null,
       },
       appType: 'spa',
     });

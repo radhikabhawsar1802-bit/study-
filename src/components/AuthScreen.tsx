@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowRight, Eye, EyeOff, Lock, ShieldCheck, Users } from 'lucide-react';
 import { api } from '../lib/api';
+import { Avatar } from './Avatar';
 import {
   AVATAR_PRESETS,
   EDUCATION_CATEGORIES,
@@ -297,9 +298,9 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
                 <div>
                   <span className="block text-xs font-medium text-[#3C465E] mb-2">
-                    Choose a profile photo (you can upload your own later)
+                    Choose your study icon (no photo needed)
                   </span>
-                  <div className="flex items-center gap-3">
+                  <div className="grid grid-cols-4 gap-2.5">
                     {AVATAR_PRESETS.map((preset) => {
                       const selected = avatarUrl === preset.url;
                       return (
@@ -307,19 +308,19 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                           key={preset.id}
                           type="button"
                           onClick={() => setAvatarUrl(preset.url)}
-                          aria-label={`Select ${preset.label} avatar`}
-                          className={`relative h-12 w-12 rounded-full overflow-hidden transition-all ${
+                          aria-label={`Select ${preset.label} icon`}
+                          title={preset.label}
+                          className={`h-12 rounded-2xl flex items-center justify-center transition-all border ${
                             selected
-                              ? 'ring-2 ring-[#4F46E5] ring-offset-2 ring-offset-[#F7F9FC] scale-105'
-                              : 'opacity-75 hover:opacity-100'
+                              ? 'ring-2 ring-[#F05A28] ring-offset-1 scale-[1.03] border-transparent'
+                              : 'border-[#E6E2DC] opacity-85 hover:opacity-100'
                           }`}
+                          style={{
+                            backgroundColor: preset.bg,
+                            color: preset.color,
+                          }}
                         >
-                          <img
-                            src={preset.url}
-                            alt={preset.label}
-                            referrerPolicy="no-referrer"
-                            className="h-full w-full object-cover"
-                          />
+                          <Avatar name={preset.label} src={preset.url} size="sm" />
                         </button>
                       );
                     })}

@@ -73,27 +73,21 @@ export const GROUP_ICON_MOTIFS: Array<{
   { id: 'owl', label: 'Scholar Owl' },
 ];
 
-export const AVATAR_PRESETS = [
-  {
-    id: 'student-1',
-    label: 'Portrait 1',
-    url: '/src/assets/images/avatar_student_1_1798548192203.jpg',
-  },
-  {
-    id: 'student-2',
-    label: 'Portrait 2',
-    url: '/src/assets/images/avatar_student_2_1798548192359.jpg',
-  },
-  {
-    id: 'student-3',
-    label: 'Portrait 3',
-    url: '/src/assets/images/avatar_student_3_1798548192226.jpg',
-  },
-  {
-    id: 'student-4',
-    label: 'Portrait 4',
-    url: '/src/assets/images/avatar_student_4_1798548193283.jpg',
-  },
+export const AVATAR_PRESETS: Array<{
+  id: string;
+  label: string;
+  url: string;
+  color: string;
+  bg: string;
+}> = [
+  { id: 'flame', label: 'Focus Flame', url: 'icon:flame', color: '#F05A28', bg: '#FFF1EB' },
+  { id: 'lamp', label: 'Study Lamp', url: 'icon:lamp', color: '#D97706', bg: '#FEF3C7' },
+  { id: 'book', label: 'Open Book', url: 'icon:book', color: '#2563EB', bg: '#DBEAFE' },
+  { id: 'sprout', label: 'Growth Leaf', url: 'icon:sprout', color: '#059669', bg: '#D1FAE5' },
+  { id: 'target', label: 'Goal Target', url: 'icon:target', color: '#DC2626', bg: '#FEE2E2' },
+  { id: 'moon', label: 'Night Owl', url: 'icon:moon', color: '#4F46E5', bg: '#E0E7FF' },
+  { id: 'graduation', label: 'Scholar Cap', url: 'icon:graduation', color: '#7C3AED', bg: '#EDE9FE' },
+  { id: 'coffee', label: 'Study Chai', url: 'icon:coffee', color: '#0D9488', bg: '#CCFBF1' },
 ];
 
 export const HERO_STUDY_IMAGE = '/src/assets/images/hero_auth_study_1798548192187.jpg';

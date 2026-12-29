@@ -1,4 +1,15 @@
 import { useState } from 'react';
+import {
+  BookOpen,
+  Coffee,
+  Flame,
+  GraduationCap,
+  LampDesk,
+  Moon,
+  Sprout,
+  Target,
+} from 'lucide-react';
+import { AVATAR_PRESETS } from '../lib/studyLevels';
 
 interface AvatarProps {
   name: string;
@@ -16,27 +27,36 @@ const SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
   xl: 'h-20 w-20 text-xl',
 };
 
-const GRADIENT_BACKGROUNDS = [
-  'from-[#3B82F6] to-[#6366F1]',
-  'from-[#6366F1] to-[#8B5CF6]',
-  'from-[#2563EB] to-[#7C3AED]',
-  'from-[#60A5FA] to-[#6366F1]',
-  'from-[#4F46E5] to-[#9333EA]',
-];
+const ICON_SIZE_CLASSES: Record<NonNullable<AvatarProps['size']>, string> = {
+  xs: 'h-4 w-4',
+  sm: 'h-5 w-5',
+  md: 'h-5 w-5',
+  lg: 'h-7 w-7',
+  xl: 'h-10 w-10',
+};
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return 'S';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-}
+const ICON_MAP: Record<string, typeof Flame> = {
+  flame: Flame,
+  lamp: LampDesk,
+  book: BookOpen,
+  sprout: Sprout,
+  target: Target,
+  moon: Moon,
+  graduation: GraduationCap,
+  coffee: Coffee,
+};
 
-function getGradient(name: string): string {
+function getPresetByName(name: string) {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) % GRADIENT_BACKGROUNDS.length;
+    hash = (hash * 31 + name.charCodeAt(i)) % AVATAR_PRESETS.length;
   }
-  return GRADIENT_BACKGROUNDS[Math.abs(hash)];
+  return AVATAR_PRESETS[Math.abs(hash)];
+}
+
+export function renderAvatarIcon(iconKey: string, className: string, strokeWidth = 2.1) {
+  const Icon = ICON_MAP[iconKey] || Flame;
+  return <Icon className={className} strokeWidth={strokeWidth} />;
 }
 
 export function Avatar({
@@ -47,16 +67,35 @@ export function Avatar({
   className = '',
 }: AvatarProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
-  const showImage = Boolean(src && src !== failedSrc);
+
+  const isLegacyPortrait = Boolean(
+    src && src.includes('/src/assets/images/avatar_student_')
+  );
+  const isIcon = Boolean(src && src.startsWith('icon:'));
+  const showImage = Boolean(src && !isIcon && !isLegacyPortrait && src !== failedSrc);
+
+  const matchedPreset = isIcon
+    ? AVATAR_PRESETS.find((p) => p.url === src) || AVATAR_PRESETS[0]
+    : getPresetByName(name || 'StudySphere');
+
+  const Icon = ICON_MAP[matchedPreset.id] || Flame;
 
   return (
     <div className={`relative inline-flex shrink-0 ${className}`}>
       <div
-        className={`${SIZE_CLASSES[size]} relative overflow-hidden rounded-full bg-gradient-to-br ${getGradient(
-          name
-        )} flex items-center justify-center font-display font-semibold text-white ring-2 ${
-          isStudying ? 'ring-[#4F46E5] ring-offset-2 ring-offset-white' : 'ring-white'
+        className={`${SIZE_CLASSES[size]} relative overflow-hidden rounded-full flex items-center justify-center ring-2 transition-all ${
+          isStudying
+            ? 'ring-[var(--ypt-accent)] ring-offset-2 ring-offset-[var(--ypt-surface)]'
+            : 'ring-white/80'
         }`}
+        style={
+          showImage
+            ? undefined
+            : {
+                backgroundColor: matchedPreset.bg,
+                color: matchedPreset.color,
+              }
+        }
       >
         {showImage ? (
           <img
@@ -67,14 +106,14 @@ export function Avatar({
             className="h-full w-full object-cover object-center"
           />
         ) : (
-          <span aria-hidden="true">{getInitials(name)}</span>
+          <Icon className={ICON_SIZE_CLASSES[size]} strokeWidth={2.1} aria-hidden="true" />
         )}
       </div>
       {isStudying && (
         <span
           aria-label="Currently studying"
           title="Currently studying"
-          className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-[#2563EB] ring-2 ring-white"
+          className="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-[var(--ypt-accent)] ring-2 ring-white"
         />
       )}
     </div>

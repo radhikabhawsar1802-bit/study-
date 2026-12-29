@@ -179,34 +179,33 @@ export function ProfileView({
               <span className="mx-1.5 text-[#C5CEE3]">·</span>
               {user.email}
             </p>
-            <div className="mt-3 flex flex-wrap items-center gap-2.5">
-              {AVATAR_PRESETS.map((preset) => (
-                <button
-                  key={preset.id}
-                  type="button"
-                  onClick={() => setAvatarUrl(preset.url)}
-                  aria-label={`Choose ${preset.label}`}
-                  className={`h-10 w-10 rounded-full overflow-hidden transition-all ${
-                    avatarUrl === preset.url
-                      ? 'ring-2 ring-[#4F46E5] ring-offset-2 ring-offset-white'
-                      : 'opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <img
-                    src={preset.url}
-                    alt={preset.label}
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
-                  />
-                </button>
-              ))}
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {AVATAR_PRESETS.map((preset) => {
+                const selected = avatarUrl === preset.url;
+                return (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => setAvatarUrl(preset.url)}
+                    aria-label={`Choose ${preset.label} icon`}
+                    title={preset.label}
+                    className={`rounded-full transition-all ${
+                      selected
+                        ? 'ring-2 ring-[var(--ypt-accent)] ring-offset-2 scale-105'
+                        : 'opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <Avatar name={preset.label} src={preset.url} size="sm" />
+                  </button>
+                );
+              })}
               <button
                 type="button"
                 disabled={uploadingAvatar}
                 onClick={() => fileInputRef.current?.click()}
-                className="min-h-[40px] px-3 rounded-xl bg-[#F0F3FA] text-xs font-medium text-[#141B2D]"
+                className="min-h-[36px] px-3 rounded-xl ypt-surface-soft border ypt-border text-xs font-medium ypt-ink"
               >
-                {uploadingAvatar ? 'Uploading...' : 'Upload photo'}
+                {uploadingAvatar ? 'Uploading...' : 'Custom photo'}
               </button>
             </div>
           </div>
