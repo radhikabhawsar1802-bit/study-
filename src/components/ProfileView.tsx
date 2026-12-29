@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Calendar, Camera, Check, LogOut, ShieldCheck } from 'lucide-react';
+import { Calendar, Camera, Check, LogOut, Palette, ShieldCheck } from 'lucide-react';
+import { APP_THEMES, type AppTheme } from '../hooks/useTheme';
 import { api } from '../lib/api';
 import { AVATAR_PRESETS, EDUCATION_CATEGORIES } from '../lib/studyLevels';
 import type { EducationCategory, StudentPrivateProfile } from '../types';
@@ -8,11 +9,19 @@ import { PWAInstallButton } from './PWAInstallButton';
 
 interface ProfileViewProps {
   user: StudentPrivateProfile;
+  theme: AppTheme;
+  onThemeChange: (theme: AppTheme) => void;
   onUserUpdated: (user: StudentPrivateProfile) => void;
   onLogout: () => Promise<void>;
 }
 
-export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps) {
+export function ProfileView({
+  user,
+  theme,
+  onThemeChange,
+  onUserUpdated,
+  onLogout,
+}: ProfileViewProps) {
   const [name, setName] = useState(user.name);
   const [username, setUsername] = useState(user.username);
   const [category, setCategory] = useState<EducationCategory>(user.category);
@@ -108,6 +117,38 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
       </div>
 
       <PWAInstallButton variant="card" />
+
+      {/* YPT Theme Switcher */}
+      <section className="rounded-3xl ypt-surface border ypt-border p-5 study-shadow space-y-3">
+        <div className="flex items-center gap-2">
+          <Palette className="h-4 w-4 ypt-accent" />
+          <h2 className="font-display text-sm font-semibold ypt-ink">App Theme</h2>
+        </div>
+        <div className="grid grid-cols-3 gap-2.5">
+          {APP_THEMES.map((item) => {
+            const active = theme === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onThemeChange(item.id)}
+                className={`rounded-2xl border p-3 text-left transition-all ${
+                  active
+                    ? 'ypt-accent-soft border-[var(--ypt-accent)]'
+                    : 'ypt-surface-soft ypt-border'
+                }`}
+              >
+                <span
+                  className="block h-6 w-6 rounded-full border border-black/10 mb-2"
+                  style={{ backgroundColor: item.swatch }}
+                />
+                <p className="text-xs font-semibold ypt-ink truncate">{item.label}</p>
+                <p className="text-[10px] ypt-muted truncate">{item.subtitle}</p>
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       <form onSubmit={handleSave} className="rounded-3xl bg-white p-6 sm:p-7 study-shadow space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-6 border-b border-[#EDF1FA]">

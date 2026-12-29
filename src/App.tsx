@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  BarChart3,
+  CalendarClock,
   Clock,
-  Home,
+  Moon,
+  Sun,
+  Timer,
   User,
   Users,
 } from 'lucide-react';
@@ -15,6 +17,7 @@ import { OfflineIndicator } from './components/OfflineIndicator';
 import { ProfileView } from './components/ProfileView';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { StatsHistoryView } from './components/StatsHistoryView';
+import { useTheme } from './hooks/useTheme';
 import { api, getAuthToken } from './lib/api';
 import { formatDurationShort, formatTimerClock } from './lib/studyLevels';
 import type {
@@ -26,15 +29,16 @@ import type {
 
 type TabKey = 'home' | 'focus' | 'groups' | 'stats' | 'profile';
 
-const NAV_ITEMS: Array<{ key: TabKey; label: string; icon: typeof Home }> = [
-  { key: 'home', label: 'Home', icon: Home },
+const NAV_ITEMS: Array<{ key: TabKey; label: string; icon: typeof Timer }> = [
+  { key: 'home', label: 'Timer', icon: Timer },
   { key: 'focus', label: 'Focus', icon: Clock },
   { key: 'groups', label: 'Groups', icon: Users },
-  { key: 'stats', label: 'Stats', icon: BarChart3 },
-  { key: 'profile', label: 'Profile', icon: User },
+  { key: 'stats', label: 'Insights', icon: CalendarClock },
+  { key: 'profile', label: 'More', icon: User },
 ];
 
 export default function App() {
+  const { theme, setTheme, cycleTheme } = useTheme();
   const [authChecked, setAuthChecked] = useState(false);
   const [user, setUser] = useState<StudentPrivateProfile | null>(null);
   const [dashboard, setDashboard] = useState<DashboardPayload | null>(null);
@@ -268,20 +272,30 @@ export default function App() {
     : 0;
 
   return (
-    <div className="min-h-screen bg-[#F7F9FC] flex">
+    <div className="min-h-screen ypt-canvas flex">
       {/* Desktop Left Sidebar */}
-      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 bg-white border-r border-[#E6EAF4] z-30">
-        <div className="p-6 flex items-center gap-2.5">
-          <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-[#2563EB] to-[#7C3AED] flex items-center justify-center shrink-0">
-            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="8" stroke="#FFFFFF" strokeWidth="1.8" />
-              <circle cx="12" cy="12" r="3.4" fill="#DDD6FE" />
-              <circle cx="18.2" cy="7.2" r="1.8" fill="#BAE6FD" />
-            </svg>
+      <aside className="hidden lg:flex lg:flex-col lg:w-64 lg:fixed lg:inset-y-0 lg:left-0 ypt-surface border-r ypt-border z-30">
+        <div className="p-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="h-9 w-9 rounded-xl ypt-hero flex items-center justify-center shrink-0">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" stroke="#FFFFFF" strokeWidth="1.9" />
+                <path d="M12 7.5V12L15 14" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </div>
+            <span className="font-display text-lg font-bold tracking-tight ypt-ink">
+              StudySphere
+            </span>
           </div>
-          <span className="font-display text-lg font-semibold tracking-tight text-[#141B2D]">
-            StudySphere
-          </span>
+          <button
+            type="button"
+            onClick={cycleTheme}
+            aria-label="Switch theme"
+            title="Switch theme (Orange / Dark / Blue)"
+            className="h-9 w-9 rounded-xl ypt-surface-soft ypt-muted flex items-center justify-center hover:opacity-80 transition-opacity"
+          >
+            {theme === 'midnight' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
         </div>
 
         <nav className="flex-1 px-3 space-y-1" aria-label="Primary navigation">
@@ -296,10 +310,10 @@ export default function App() {
                   setActiveTab(item.key);
                   if (item.key === 'groups') setSelectedGroupId(null);
                 }}
-                className={`w-full min-h-[44px] px-3.5 rounded-xl flex items-center gap-3 text-sm font-medium transition-all ${
+                className={`w-full min-h-[44px] px-3.5 rounded-xl flex items-center gap-3 text-sm font-semibold transition-all ${
                   active
-                    ? 'bg-[#EEF2FF] text-[#2563EB]'
-                    : 'text-[#56617C] hover:bg-[#F4F6FC] hover:text-[#141B2D]'
+                    ? 'ypt-accent-soft'
+                    : 'ypt-muted hover:opacity-90'
                 }`}
               >
                 <Icon className="h-[19px] w-[19px] shrink-0" />
@@ -309,29 +323,29 @@ export default function App() {
           })}
         </nav>
 
-        <div className="p-4 space-y-3 border-t border-[#EDF1FA]">
+        <div className="p-4 space-y-3 border-t ypt-border">
           <PWAInstallButton variant="sidebar" />
           {activeSession && (
             <button
               type="button"
               onClick={() => setActiveTab('focus')}
-              className="w-full rounded-2xl bg-gradient-to-r from-[#2563EB] to-[#6D28D9] p-3.5 text-left text-white study-shadow hover:brightness-105 transition-all"
+              className="w-full rounded-2xl ypt-hero p-3.5 text-left text-white study-shadow hover:brightness-105 transition-all"
             >
               <div className="flex items-center justify-between text-[11px] text-white/85">
                 <span>Studying live</span>
                 <span className="h-2 w-2 rounded-full bg-white timer-breathe" aria-hidden="true" />
               </div>
-              <p className="mt-1 font-mono tabular-nums text-lg font-semibold">
+              <p className="mt-1 font-mono tabular-nums text-lg font-bold">
                 {formatTimerClock(activeElapsed)}
               </p>
-              <p className="text-[11px] text-white/85 truncate">{activeSession.groupName}</p>
+              <p className="text-[11px] text-white/85 truncate">{activeSession.subject}</p>
             </button>
           )}
 
           <button
             type="button"
             onClick={() => setActiveTab('profile')}
-            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-[#F4F6FC] transition-colors text-left"
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:opacity-90 transition-opacity text-left"
           >
             <Avatar
               name={user.name}
@@ -340,8 +354,8 @@ export default function App() {
               isStudying={Boolean(activeSession)}
             />
             <div className="min-w-0">
-              <p className="text-xs font-semibold text-[#141B2D] truncate">{user.name}</p>
-              <p className="text-[11px] text-[#6E7891] truncate">@{user.username}</p>
+              <p className="text-xs font-semibold ypt-ink truncate">{user.name}</p>
+              <p className="text-[11px] ypt-muted truncate">@{user.username}</p>
             </div>
           </button>
         </div>
@@ -349,48 +363,46 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
-        {/* Compact Mobile Top Bar (sticky) */}
-        <header className="lg:hidden sticky top-0 z-30 h-14 pt-safe px-4 bg-white/90 backdrop-blur-md border-b border-[#E6EAF4] flex items-center justify-between">
+        {/* Bold YPT-style Compact Mobile Top Bar */}
+        <header className="lg:hidden sticky top-0 z-30 h-13 pt-safe px-4 ypt-topbar flex items-center justify-between">
           <button
             type="button"
             onClick={() => setActiveTab('home')}
             className="flex items-center gap-2 whitespace-nowrap shrink-0"
           >
-            <div className="h-7 w-7 rounded-lg bg-gradient-to-br from-[#2563EB] to-[#7C3AED] flex items-center justify-center">
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" aria-hidden="true">
-                <circle cx="12" cy="12" r="8" stroke="#FFFFFF" strokeWidth="2" />
-                <circle cx="12" cy="12" r="3.4" fill="#DDD6FE" />
-              </svg>
-            </div>
-            <span className="font-display text-base font-semibold tracking-tight text-[#141B2D]">
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="8.5" stroke="#FFFFFF" strokeWidth="2" />
+              <path d="M12 7.5V12L15 14" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <span className="font-display text-base font-bold tracking-tight text-white">
               StudySphere
             </span>
           </button>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             {!activeSession && <PWAInstallButton variant="compact" />}
             {activeSession && (
               <button
                 type="button"
                 onClick={() => setActiveTab('focus')}
-                className="h-8 px-2.5 rounded-lg bg-[#EEF2FF] text-[#4F46E5] font-mono tabular-nums text-xs font-semibold flex items-center gap-1.5"
+                className="h-7 px-2.5 rounded-lg bg-white/20 text-white font-mono tabular-nums text-xs font-bold flex items-center gap-1.5"
               >
-                <span className="h-1.5 w-1.5 rounded-full bg-[#4F46E5] timer-breathe" aria-hidden="true" />
+                <span className="h-1.5 w-1.5 rounded-full bg-white timer-breathe" aria-hidden="true" />
                 {formatTimerClock(activeElapsed)}
               </button>
             )}
             <button
               type="button"
-              onClick={() => setActiveTab('profile')}
-              aria-label="Open profile"
-              className="min-h-[40px] min-w-[40px] flex items-center justify-center"
+              onClick={cycleTheme}
+              aria-label="Switch theme"
+              className="h-9 w-9 rounded-lg flex items-center justify-center text-white/90 hover:bg-white/15"
             >
-              <Avatar name={user.name} src={user.avatarUrl} size="xs" />
+              {theme === 'midnight' ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
             </button>
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 lg:py-8">
+        <main className={`flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pb-24 lg:py-7 ${activeTab === 'home' ? 'pt-0 sm:pt-5' : 'pt-4 sm:pt-5'}`}>
           {activeTab === 'home' && dashboard && (
             <DashboardView
               data={dashboard}
@@ -456,6 +468,8 @@ export default function App() {
           {activeTab === 'profile' && (
             <ProfileView
               user={user}
+              theme={theme}
+              onThemeChange={setTheme}
               onUserUpdated={(updated) => {
                 setUser(updated);
                 void refreshDashboard();
@@ -466,12 +480,12 @@ export default function App() {
         </main>
       </div>
 
-      {/* Fixed Bottom Tab Bar for Mobile (Android & iOS) */}
+      {/* YPT-style Crisp Fixed Bottom Tab Bar for Mobile */}
       <nav
         aria-label="Mobile navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/92 backdrop-blur-md border-t border-[#E6EAF4] pb-safe"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 ypt-surface border-t ypt-border pb-safe"
       >
-        <div className="grid grid-cols-5 items-center h-16 px-1">
+        <div className="grid grid-cols-5 items-center h-15 px-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.key;
@@ -484,11 +498,13 @@ export default function App() {
                   if (item.key === 'groups') setSelectedGroupId(null);
                 }}
                 className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-                  active ? 'text-[#4F46E5]' : 'text-[#6E7891] hover:text-[#141B2D]'
+                  active ? 'ypt-accent' : 'ypt-muted'
                 }`}
               >
-                <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.2 : 1.8} />
-                <span className="text-[10px] font-medium tracking-tight">{item.label}</span>
+                <Icon className="h-[21px] w-[21px]" strokeWidth={active ? 2.4 : 1.75} />
+                <span className={`text-[10px] tracking-tight ${active ? 'font-bold' : 'font-medium'}`}>
+                  {item.label}
+                </span>
               </button>
             );
           })}

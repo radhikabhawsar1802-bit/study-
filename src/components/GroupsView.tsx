@@ -41,6 +41,7 @@ import type {
 } from '../types';
 import { Avatar } from './Avatar';
 import { GroupEmblem } from './GroupEmblem';
+import { StudyDeskIcon } from './StudyDeskIcon';
 
 interface GroupsViewProps {
   currentUserId: string;
@@ -357,7 +358,7 @@ export function GroupsView({
                   <button
                     type="button"
                     onClick={() => onStartGroupSession(groupDetail.id)}
-                    className="min-h-[42px] px-4 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#6D28D9] text-white text-xs sm:text-sm font-semibold flex items-center gap-2 study-shadow hover:brightness-105"
+                    className="min-h-[42px] px-4 rounded-xl ypt-accent-bg text-xs sm:text-sm font-semibold flex items-center gap-2 study-shadow"
                   >
                     <Play className="h-3.5 w-3.5 fill-current" />
                     <span>Start studying</span>
@@ -367,7 +368,7 @@ export function GroupsView({
                     disabled={detailBusy}
                     onClick={() => handleRemoveMember(currentUserId)}
                     aria-label="Leave group"
-                    className="min-h-[42px] px-3 rounded-xl bg-[#F0F3FA] text-[#56617C] hover:text-[#DC2626] hover:bg-[#FEE2E2] flex items-center gap-1.5 text-xs font-medium"
+                    className="min-h-[42px] px-3 rounded-xl ypt-surface-soft ypt-muted hover:text-[#DC2626] hover:bg-[#FEE2E2] flex items-center gap-1.5 text-xs font-medium"
                   >
                     <LogOut className="h-4 w-4" />
                     <span className="hidden sm:inline">Leave</span>
@@ -378,7 +379,7 @@ export function GroupsView({
                   type="button"
                   disabled={detailBusy}
                   onClick={() => handleJoinPublic(groupDetail.id)}
-                  className="min-h-[42px] px-5 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#6D28D9] text-white text-sm font-semibold study-shadow"
+                  className="min-h-[42px] px-5 rounded-xl ypt-accent-bg text-sm font-semibold study-shadow"
                 >
                   {detailBusy ? 'Joining...' : 'Join group'}
                 </button>
@@ -472,21 +473,21 @@ export function GroupsView({
 
           {/* TAB 1: YPT-STYLE LIVE CLASSROOM DESK GRID */}
           {detailTab === 'desk' && (
-            <section className="rounded-3xl bg-white p-5 sm:p-6 study-shadow">
+            <section className="rounded-3xl ypt-surface border ypt-border p-4 sm:p-6 study-shadow">
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div>
-                  <h2 className="font-display text-base sm:text-lg font-semibold text-[#141B2D]">
-                    Live study desk
+                  <h2 className="font-display text-base sm:text-lg font-semibold ypt-ink">
+                    Live study desks ({groupDetail.liveMembers.length}/{groupDetail.memberCount})
                   </h2>
-                  <p className="text-xs text-[#56617C] mt-0.5">
-                    Active desks light up automatically with each member&apos;s live timer
+                  <p className="text-xs ypt-muted mt-0.5">
+                    Glowing flame desks show who is studying right now
                   </p>
                 </div>
                 {groupDetail.inviteCode && (
                   <button
                     type="button"
                     onClick={() => handleCopyInviteCode(groupDetail.inviteCode!)}
-                    className="min-h-[36px] px-3 rounded-xl bg-[#EEF2FF] text-[#4F46E5] text-xs font-mono font-semibold flex items-center gap-1.5"
+                    className="min-h-[34px] px-3 rounded-xl ypt-accent-soft text-xs font-mono font-semibold flex items-center gap-1.5"
                   >
                     {copiedCode ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
                     <span>{copiedCode ? 'Copied' : groupDetail.inviteCode}</span>
@@ -494,58 +495,45 @@ export function GroupsView({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4">
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2.5 sm:gap-3">
                 {groupDetail.members.map((member) => {
                   const activeElapsed = getMemberLiveElapsed(member.activeSession);
                   const todayTotal = member.todayStudySeconds + activeElapsed;
-                  const deskColor = member.activeSession?.subjectColor || '#4F46E5';
+                  const deskColor = member.activeSession?.subjectColor || undefined;
 
                   return (
                     <div
                       key={member.id}
-                      className={`rounded-2xl p-4 flex flex-col items-center text-center transition-all border ${
+                      className={`rounded-2xl px-2 py-3 sm:p-3.5 flex flex-col items-center text-center transition-all border ${
                         member.isStudying
-                          ? 'bg-gradient-to-b from-[#EEF2FF] to-white border-[#C7D2FE]'
-                          : 'bg-[#F8FAFD] border-[#EEF1F8]'
+                          ? 'ypt-accent-soft border-[var(--ypt-accent-border)]'
+                          : 'ypt-surface-soft ypt-border'
                       }`}
                     >
-                      <div className="relative">
-                        <Avatar
-                          name={member.name}
-                          src={member.avatarUrl}
-                          size="lg"
-                          isStudying={member.isStudying}
-                        />
-                      </div>
-                      <p className="mt-2.5 text-sm font-semibold text-[#141B2D] truncate max-w-full">
+                      <StudyDeskIcon
+                        isStudying={member.isStudying}
+                        color={deskColor}
+                        size={54}
+                      />
+
+                      <p className="mt-1.5 text-xs sm:text-sm font-semibold ypt-ink truncate max-w-full">
                         {member.name.split(/\s+/)[0]}
-                      </p>
-                      <p className="text-[11px] text-[#6E7891] truncate max-w-full">
-                        @{member.username}
                       </p>
 
                       <p
-                        className="mt-2 font-mono tabular-nums text-sm font-semibold"
-                        style={{ color: member.isStudying ? deskColor : '#56617C' }}
+                        className={`mt-0.5 font-mono tabular-nums text-[11px] sm:text-xs font-bold ${
+                          member.isStudying ? 'ypt-accent' : 'ypt-muted'
+                        }`}
                       >
                         {formatTimerClock(todayTotal)}
                       </p>
 
                       {member.isStudying && member.activeSession ? (
-                        <div className="mt-1 space-y-0.5 max-w-full">
-                          <p
-                            className="text-[11px] font-medium truncate"
-                            style={{ color: deskColor }}
-                          >
-                            {member.activeSession.subject}
-                          </p>
-                          <p className="text-[10px] text-[#6E7891] flex items-center justify-center gap-1">
-                            <Clock className="h-2.5 w-2.5" />
-                            <span>{formatTimeOfDay(member.activeSession.startedAt)}</span>
-                          </p>
-                        </div>
+                        <p className="mt-0.5 text-[10px] font-medium ypt-ink opacity-80 truncate max-w-full">
+                          {member.activeSession.subject}
+                        </p>
                       ) : (
-                        <p className="mt-1 text-[11px] text-[#94A0BA]">Resting</p>
+                        <p className="mt-0.5 text-[10px] ypt-faint">Resting</p>
                       )}
                     </div>
                   );

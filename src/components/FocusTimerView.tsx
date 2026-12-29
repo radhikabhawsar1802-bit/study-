@@ -7,8 +7,8 @@ import {
   getGroupLevelInfo,
 } from '../lib/studyLevels';
 import type { GroupSummary, LiveMemberSession, SubjectWithToday } from '../types';
-import { Avatar } from './Avatar';
 import { GroupEmblem } from './GroupEmblem';
+import { StudyDeskIcon } from './StudyDeskIcon';
 
 interface FocusTimerViewProps {
   activeSession: LiveMemberSession | null;
@@ -45,6 +45,7 @@ export function FocusTimerView({
     activeSession?.subjectId || subjects[0]?.id || ''
   );
   const [customSubject, setCustomSubject] = useState(activeSession?.subject || '');
+  const [clockMode, setClockMode] = useState<'stopwatch' | 'pomodoro'>('stopwatch');
   const [presetMinutes, setPresetMinutes] = useState<number>(50);
   const [keepAwake, setKeepAwake] = useState(false);
   const wakeLockRef = useRef<{ release: () => Promise<void> } | null>(null);
@@ -83,12 +84,20 @@ export function FocusTimerView({
     : 0;
 
   const targetSeconds = presetMinutes * 60;
+  const remainingSeconds = Math.max(0, targetSeconds - elapsedSeconds);
   const ringProgress = activeSession
     ? Math.min(1, elapsedSeconds / Math.max(60, targetSeconds))
     : 0;
 
+  const displaySeconds =
+    clockMode === 'pomodoro'
+      ? activeSession
+        ? remainingSeconds
+        : targetSeconds
+      : elapsedSeconds;
+
   const chosenSubject = subjects.find((s) => s.id === selectedSubjectId) || null;
-  const ringColor = activeSession?.subjectColor || chosenSubject?.color || '#4F46E5';
+  const ringColor = activeSession?.subjectColor || chosenSubject?.color || 'var(--ypt-accent)';
 
   const currentGroup = myGroups.find(
     (g) => g.id === (activeSession ? activeSession.groupId : selectedGroupId)
@@ -105,22 +114,22 @@ export function FocusTimerView({
       selectedGroupId || null,
       customSubject.trim() || chosenSubject?.name || 'Deep focused study',
       chosenSubject?.id || null,
-      chosenSubject?.color || '#4F46E5'
+      chosenSubject?.color
     );
   }
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <section className="lg:col-span-7 rounded-3xl bg-white p-6 sm:p-8 study-shadow flex flex-col items-center">
-        <div className="w-full flex flex-wrap items-center justify-between gap-3 mb-5">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <section className="lg:col-span-7 rounded-3xl ypt-surface border ypt-border p-5 sm:p-8 study-shadow flex flex-col items-center">
+        <div className="w-full flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h1 className="font-display text-xl sm:text-2xl font-semibold text-[#141B2D]">
+            <h1 className="font-display text-xl sm:text-2xl font-bold ypt-ink">
               Focus clock
             </h1>
-            <p className="text-xs text-[#56617C] mt-0.5">
+            <p className="text-xs ypt-muted mt-0.5">
               {activeSession
-                ? `Started at ${formatTimeOfDay(activeSession.startedAt)} · ${activeSession.groupName}`
-                : 'Pick a subject and room for a distraction-free block'}
+                ? `Started ${formatTimeOfDay(activeSession.startedAt)} · ${activeSession.groupName}`
+                : 'Stopwatch or Pomodoro countdown for deep study'}
             </p>
           </div>
 
@@ -129,43 +138,66 @@ export function FocusTimerView({
               <button
                 type="button"
                 onClick={() => setKeepAwake((v) => !v)}
-                className={`min-h-[34px] px-2.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors ${
+                className={`min-h-[34px] px-2.5 rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors border ${
                   keepAwake
-                    ? 'bg-[#EEF2FF] text-[#4F46E5]'
-                    : 'bg-[#F0F3FA] text-[#56617C]'
+                    ? 'ypt-accent-soft border-[var(--ypt-accent-border)]'
+                    : 'ypt-surface-soft ypt-muted ypt-border'
                 }`}
                 title="Keep screen awake while studying"
               >
                 <Sun className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{keepAwake ? 'Awake on' : 'Keep awake'}</span>
+                <span>{keepAwake ? 'Awake' : 'Wake'}</span>
               </button>
             )}
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F0F3FA]">
-              {[25, 50, 90].map((mins) => (
-                <button
-                  key={mins}
-                  type="button"
-                  onClick={() => setPresetMinutes(mins)}
-                  className={`min-h-[32px] px-2.5 rounded-lg text-xs font-medium tabular-nums transition-all ${
-                    presetMinutes === mins
-                      ? 'bg-white text-[#141B2D] shadow-sm'
-                      : 'text-[#56617C] hover:text-[#141B2D]'
-                  }`}
-                >
-                  {mins}m
-                </button>
-              ))}
-            </div>
           </div>
         </div>
 
-        {/* Breathing halo + SVG Timer Ring */}
-        <div className="relative my-2 sm:my-4 flex items-center justify-center h-[268px] w-[268px] sm:h-[296px] sm:w-[296px]">
+        {/* Stopwatch vs Pomodoro Switcher + Presets */}
+        <div className="w-full flex flex-wrap items-center justify-center gap-2.5 mb-3">
+          <div className="inline-flex p-1 rounded-xl ypt-surface-soft border ypt-border">
+            <button
+              type="button"
+              onClick={() => setClockMode('stopwatch')}
+              className={`min-h-[32px] px-3.5 rounded-lg text-xs font-semibold transition-all ${
+                clockMode === 'stopwatch' ? 'ypt-surface ypt-ink shadow-sm' : 'ypt-muted'
+              }`}
+            >
+              Stopwatch
+            </button>
+            <button
+              type="button"
+              onClick={() => setClockMode('pomodoro')}
+              className={`min-h-[32px] px-3.5 rounded-lg text-xs font-semibold transition-all ${
+                clockMode === 'pomodoro' ? 'ypt-surface ypt-ink shadow-sm' : 'ypt-muted'
+              }`}
+            >
+              Pomodoro
+            </button>
+          </div>
+
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl ypt-surface-soft border ypt-border">
+            {[25, 50, 90].map((mins) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => setPresetMinutes(mins)}
+                className={`min-h-[32px] px-2.5 rounded-lg text-xs font-semibold tabular-nums transition-all ${
+                  presetMinutes === mins ? 'ypt-accent-bg' : 'ypt-muted'
+                }`}
+              >
+                {mins}m
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Breathing halo + Crisp SVG Timer Ring */}
+        <div className="relative my-2 sm:my-4 flex items-center justify-center h-[264px] w-[264px] sm:h-[296px] sm:w-[296px]">
           {activeSession && (
             <div
               aria-hidden="true"
-              className="absolute inset-4 rounded-full blur-2xl timer-breathe"
-              style={{ backgroundColor: `${ringColor}28` }}
+              className="absolute inset-4 rounded-full blur-2xl timer-breathe opacity-25"
+              style={{ backgroundColor: ringColor }}
             />
           )}
           <svg
@@ -173,7 +205,14 @@ export function FocusTimerView({
             className="h-full w-full -rotate-90 relative z-10"
             aria-hidden="true"
           >
-            <circle cx="130" cy="130" r="116" fill="none" stroke="#EDF1FA" strokeWidth="12" />
+            <circle
+              cx="130"
+              cy="130"
+              r="116"
+              fill="none"
+              stroke="var(--ypt-surface-soft)"
+              strokeWidth="12"
+            />
             <circle
               cx="130"
               cy="130"
@@ -189,25 +228,29 @@ export function FocusTimerView({
           </svg>
 
           <div className="absolute inset-0 z-20 flex flex-col items-center justify-center text-center px-6">
-            <span className="text-xs font-medium text-[#56617C] mb-1.5">
-              {activeSession ? activeSession.subject : 'Ready to focus'}
+            <span className="text-xs font-semibold ypt-muted mb-1">
+              {activeSession ? activeSession.subject : chosenSubject?.name || 'Ready to focus'}
             </span>
-            <span className="font-mono tabular-nums text-[2.5rem] sm:text-[2.95rem] font-semibold tracking-tight text-[#141B2D]">
-              {formatTimerClock(elapsedSeconds)}
+            <span className="font-mono tabular-nums text-[2.65rem] sm:text-[3.1rem] font-bold tracking-tight ypt-ink">
+              {formatTimerClock(displaySeconds)}
             </span>
-            <span className="mt-1.5 text-xs text-[#6E7891]">
-              {activeSession
-                ? `${Math.round(ringProgress * 100)}% of ${presetMinutes}m block`
-                : `Target block: ${presetMinutes} min`}
+            <span className="mt-1.5 text-xs ypt-muted font-medium">
+              {clockMode === 'pomodoro'
+                ? activeSession && remainingSeconds === 0
+                  ? 'Block complete! Great job.'
+                  : `${presetMinutes}m countdown`
+                : activeSession
+                  ? `${Math.round(ringProgress * 100)}% of ${presetMinutes}m target`
+                  : `Target ${presetMinutes}m block`}
             </span>
           </div>
         </div>
 
         {!activeSession ? (
-          <div className="w-full max-w-md space-y-4 mt-4">
+          <div className="w-full max-w-md space-y-4 mt-3">
             {subjects.length > 0 && (
               <div>
-                <span className="block text-xs font-medium text-[#3C465E] mb-2">
+                <span className="block text-xs font-medium ypt-muted mb-2">
                   Choose subject
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -221,10 +264,10 @@ export function FocusTimerView({
                           setSelectedSubjectId(sub.id);
                           setCustomSubject('');
                         }}
-                        className={`min-h-[38px] px-3 rounded-xl border text-xs font-medium flex items-center gap-2 transition-all ${
+                        className={`min-h-[36px] px-3 rounded-xl border text-xs font-semibold flex items-center gap-2 transition-all ${
                           active
-                            ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#1E3A8A]'
-                            : 'border-[#E3E8F4] bg-white text-[#3C465E]'
+                            ? 'ypt-accent-soft border-[var(--ypt-accent-border)]'
+                            : 'ypt-surface-soft ypt-border ypt-ink'
                         }`}
                       >
                         <span
@@ -242,9 +285,9 @@ export function FocusTimerView({
             <div>
               <label
                 htmlFor="focus-subject"
-                className="block text-xs font-medium text-[#3C465E] mb-1.5"
+                className="block text-xs font-medium ypt-muted mb-1.5"
               >
-                Or type a custom topic
+                Or custom topic
               </label>
               <input
                 id="focus-subject"
@@ -253,42 +296,42 @@ export function FocusTimerView({
                 value={customSubject}
                 onChange={(e) => setCustomSubject(e.target.value)}
                 placeholder={chosenSubject ? chosenSubject.name : 'e.g., Electrostatics numericals'}
-                className="w-full min-h-[44px] rounded-xl bg-[#F7F9FC] border border-[#DCE2F0] px-3.5 text-sm text-[#141B2D] focus:bg-white focus:outline-none focus:border-[#4F46E5]"
+                className="w-full min-h-[44px] rounded-xl ypt-surface-soft border ypt-border px-3.5 text-sm ypt-ink focus:outline-none"
               />
             </div>
 
             <div>
-              <span className="block text-xs font-medium text-[#3C465E] mb-2">
-                Count hours toward group
+              <span className="block text-xs font-medium ypt-muted mb-2">
+                Study room
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => setSelectedGroupId('')}
-                  className={`min-h-[44px] rounded-xl border px-3.5 text-left flex items-center justify-between text-xs font-medium transition-all ${
+                  className={`min-h-[42px] px-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between transition-all ${
                     selectedGroupId === ''
-                      ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#1E3A8A]'
-                      : 'border-[#E3E8F4] bg-white text-[#3C465E]'
+                      ? 'ypt-accent-soft border-[var(--ypt-accent-border)]'
+                      : 'ypt-surface-soft ypt-border ypt-ink'
                   }`}
                 >
                   <span>Solo Focus</span>
                   {selectedGroupId === '' && <Check className="h-3.5 w-3.5" />}
                 </button>
                 {myGroups.map((group) => {
-                  const selected = selectedGroupId === group.id;
+                  const active = selectedGroupId === group.id;
                   return (
                     <button
                       key={group.id}
                       type="button"
                       onClick={() => setSelectedGroupId(group.id)}
-                      className={`min-h-[44px] rounded-xl border px-3.5 text-left flex items-center justify-between gap-2 text-xs font-medium transition-all ${
-                        selected
-                          ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#1E3A8A]'
-                          : 'border-[#E3E8F4] bg-white text-[#3C465E]'
+                      className={`min-h-[42px] px-3 rounded-xl border text-left text-xs font-semibold flex items-center justify-between gap-2 transition-all ${
+                        active
+                          ? 'ypt-accent-soft border-[var(--ypt-accent-border)]'
+                          : 'ypt-surface-soft ypt-border ypt-ink'
                       }`}
                     >
                       <span className="truncate">{group.name}</span>
-                      {selected && <Check className="h-3.5 w-3.5 shrink-0" />}
+                      {active && <Check className="h-3.5 w-3.5 shrink-0" />}
                     </button>
                   );
                 })}
@@ -298,109 +341,82 @@ export function FocusTimerView({
             <button
               type="button"
               disabled={busyAction}
-              onClick={handleStart}
-              className="w-full min-h-[50px] rounded-xl bg-gradient-to-r from-[#2563EB] to-[#6D28D9] text-white text-sm font-semibold flex items-center justify-center gap-2 study-shadow-lg hover:brightness-105 disabled:opacity-60"
+              onClick={() => void handleStart()}
+              className="w-full min-h-[50px] rounded-2xl ypt-accent-bg text-sm font-bold flex items-center justify-center gap-2 study-shadow disabled:opacity-60"
             >
               <Play className="h-4 w-4 fill-current" />
-              <span>{busyAction ? 'Starting session...' : 'Start live session'}</span>
+              <span>{busyAction ? 'Starting...' : 'Start Focus Session'}</span>
             </button>
           </div>
         ) : (
-          <div className="w-full max-w-md space-y-4 mt-4">
-            <div className="rounded-2xl bg-[#F7F9FC] p-4 flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <p className="text-xs text-[#56617C]">Active room</p>
-                <p className="text-sm font-semibold text-[#141B2D] truncate">
-                  {activeSession.groupName}
-                </p>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="text-xs text-[#56617C]">Started</p>
-                <p className="font-mono tabular-nums text-xs font-medium text-[#141B2D]">
-                  {formatTimeOfDay(activeSession.startedAt)}
-                </p>
-              </div>
-            </div>
-
+          <div className="w-full max-w-sm mt-4 space-y-3 text-center">
             <button
               type="button"
               disabled={busyAction}
-              onClick={onStopSession}
-              className="w-full min-h-[50px] rounded-xl bg-[#141B2D] text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-[#1E2942] disabled:opacity-60"
+              onClick={() => void onStopSession()}
+              className="w-full min-h-[50px] rounded-2xl ypt-accent-bg text-sm font-bold flex items-center justify-center gap-2 study-shadow disabled:opacity-60"
             >
-              <Square className="h-3.5 w-3.5 fill-current" />
-              <span>{busyAction ? 'Saving session...' : 'Stop & save session'}</span>
+              <Square className="h-4 w-4 fill-current" />
+              <span>{busyAction ? 'Saving...' : 'Stop & Save Session'}</span>
             </button>
+            <p className="text-xs ypt-muted">
+              Timer updates live on your timetable and group study desk.
+            </p>
           </div>
         )}
       </section>
 
-      <aside className="lg:col-span-5 space-y-5">
+      {/* Right panel: Active room & lit desk peers */}
+      <aside className="lg:col-span-5 space-y-4">
         {currentGroup && (
           <button
             type="button"
             onClick={() => onOpenGroupDetail(currentGroup.id)}
-            className="w-full rounded-3xl bg-white p-5 sm:p-6 study-shadow text-left hover:ring-1 hover:ring-[#C7D2FE] transition-all"
+            className="w-full rounded-3xl ypt-surface border ypt-border p-4 sm:p-5 study-shadow text-left flex items-center gap-4 hover:opacity-95 transition-opacity"
           >
-            <div className="flex items-center gap-4">
-              <GroupEmblem
-                motif={currentGroup.iconMotif}
-                totalStudySeconds={
-                  currentGroup.totalStudySeconds +
-                  (activeSession?.groupId === currentGroup.id ? elapsedSeconds : 0)
-                }
-                size={68}
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-xs text-[#4F46E5] font-medium">
-                  Emblem Lv{' '}
-                  {
-                    getGroupLevelInfo(
-                      currentGroup.totalStudySeconds +
-                        (activeSession?.groupId === currentGroup.id ? elapsedSeconds : 0)
-                    ).level
-                  }{' '}
-                  ·{' '}
-                  {
-                    getGroupLevelInfo(
-                      currentGroup.totalStudySeconds +
-                        (activeSession?.groupId === currentGroup.id ? elapsedSeconds : 0)
-                    ).title
-                  }
-                </p>
-                <p className="font-display text-base font-semibold text-[#141B2D] truncate mt-0.5">
-                  {currentGroup.name}
-                </p>
-                <p className="text-xs text-[#56617C] mt-0.5">
-                  {formatHoursDecimal(
-                    currentGroup.totalStudySeconds +
-                      (activeSession?.groupId === currentGroup.id ? elapsedSeconds : 0)
-                  )}{' '}
-                  group total
-                </p>
-              </div>
+            <GroupEmblem
+              motif={currentGroup.iconMotif}
+              totalStudySeconds={currentGroup.totalStudySeconds}
+              size={58}
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-semibold ypt-accent uppercase tracking-wider">
+                Active room
+              </p>
+              <h2 className="font-display text-base font-bold ypt-ink truncate mt-0.5">
+                {currentGroup.name}
+              </h2>
+              <p className="text-xs ypt-muted mt-0.5">
+                Lv {getGroupLevelInfo(currentGroup.totalStudySeconds).level} ·{' '}
+                {formatHoursDecimal(currentGroup.totalStudySeconds)} logged
+              </p>
             </div>
           </button>
         )}
 
-        <div className="rounded-3xl bg-white p-5 sm:p-6 study-shadow">
-          <h2 className="font-display text-base font-semibold text-[#141B2D]">
-            {currentGroup ? `Live in ${currentGroup.name}` : 'Peers studying live'}
-          </h2>
-          <p className="text-xs text-[#56617C] mt-0.5 mb-4">
-            Real-time sessions from your group members
-          </p>
+        <div className="rounded-3xl ypt-surface border ypt-border p-4 sm:p-5 study-shadow">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="font-display text-sm sm:text-base font-semibold ypt-ink">
+              Studying with you
+            </h2>
+            <span className="text-xs ypt-muted flex items-center gap-1">
+              <Clock className="h-3.5 w-3.5 ypt-accent" />
+              {peersInRoom.length} live
+            </span>
+          </div>
 
           {peersInRoom.length === 0 ? (
-            <div className="rounded-2xl bg-[#F7F9FC] p-5 text-center">
-              <p className="text-sm font-medium text-[#3C465E]">Quiet room right now</p>
-              <p className="mt-1 text-xs text-[#68738E]">
-                Invite friends to your group to study together live.
+            <div className="py-5 text-center space-y-1.5">
+              <div className="flex justify-center">
+                <StudyDeskIcon isStudying={false} size={50} />
+              </div>
+              <p className="text-xs ypt-muted">
+                No other group members live right now. Stay locked in!
               </p>
             </div>
           ) : (
-            <div className="space-y-3">
-              {peersInRoom.map((peer) => {
+            <div className="grid grid-cols-3 gap-2.5">
+              {peersInRoom.slice(0, 6).map((peer) => {
                 const peerElapsed = Math.max(
                   0,
                   Math.floor((nowMs - new Date(peer.startedAt).getTime()) / 1000)
@@ -408,26 +424,15 @@ export function FocusTimerView({
                 return (
                   <div
                     key={peer.sessionId}
-                    className="rounded-2xl bg-[#F7F9FC] p-3.5 flex items-center justify-between gap-3"
+                    className="ypt-surface-soft rounded-2xl p-2.5 flex flex-col items-center text-center border ypt-border"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <Avatar name={peer.name} src={peer.avatarUrl} size="sm" isStudying />
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-[#141B2D] truncate">
-                          {peer.name}
-                        </p>
-                        <p className="text-xs text-[#56617C] truncate">{peer.subject}</p>
-                      </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-mono tabular-nums text-xs font-semibold text-[#4F46E5]">
-                        {formatTimerClock(peerElapsed)}
-                      </p>
-                      <p className="text-[11px] text-[#6E7891] flex items-center justify-end gap-1 mt-0.5">
-                        <Clock className="h-3 w-3" />
-                        <span>{formatTimeOfDay(peer.startedAt)}</span>
-                      </p>
-                    </div>
+                    <StudyDeskIcon isStudying color={peer.subjectColor} size={44} />
+                    <p className="mt-1 text-xs font-semibold ypt-ink truncate max-w-full">
+                      {peer.name.split(/\s+/)[0]}
+                    </p>
+                    <p className="font-mono tabular-nums text-[11px] font-bold ypt-accent">
+                      {formatTimerClock(peerElapsed)}
+                    </p>
                   </div>
                 );
               })}
