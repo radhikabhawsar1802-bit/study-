@@ -1,5 +1,5 @@
 import { useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Camera, Check, LogOut, ShieldCheck } from 'lucide-react';
+import { Calendar, Camera, Check, LogOut, ShieldCheck } from 'lucide-react';
 import { api } from '../lib/api';
 import { AVATAR_PRESETS, EDUCATION_CATEGORIES } from '../lib/studyLevels';
 import type { EducationCategory, StudentPrivateProfile } from '../types';
@@ -20,6 +20,8 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl);
   const [showLiveStatus, setShowLiveStatus] = useState(user.showLiveStatus);
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(user.dailyGoalMinutes);
+  const [examTitle, setExamTitle] = useState(user.examTitle || '');
+  const [examDate, setExamDate] = useState(user.examDate || '');
 
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
@@ -71,6 +73,8 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
         avatarUrl,
         showLiveStatus,
         dailyGoalMinutes,
+        examTitle: examTitle.trim(),
+        examDate,
       });
       onUserUpdated(res.user);
       setSavedNotice(true);
@@ -90,13 +94,13 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
             Your profile
           </h1>
           <p className="text-sm text-[#56617C] mt-0.5">
-            Manage your study identity, education category, and privacy controls
+            Manage your study identity, exam D-Day, and privacy controls
           </p>
         </div>
         <button
           type="button"
           onClick={onLogout}
-          className="min-h-[44px] px-4 rounded-xl bg-white border border-[#DCE2F0] text-sm font-medium text-[#56617C] hover:text-[#DC2626] hover:border-[#FECACA] flex items-center gap-2 transition-colors"
+          className="min-h-[44px] px-4 rounded-xl bg-white border border-[#DCE2F0] text-sm font-medium text-[#56617C] hover:text-[#DC2626] hover:border-[#FECACA] flex items-center gap-2"
         >
           <LogOut className="h-4 w-4" />
           <span>Sign out</span>
@@ -106,7 +110,6 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
       <PWAInstallButton variant="card" />
 
       <form onSubmit={handleSave} className="rounded-3xl bg-white p-6 sm:p-7 study-shadow space-y-6">
-        {/* Avatar upload & presets */}
         <div className="flex flex-col sm:flex-row sm:items-center gap-5 pb-6 border-b border-[#EDF1FA]">
           <div className="relative self-start">
             <Avatar name={name || user.name} src={avatarUrl} size="xl" />
@@ -115,7 +118,7 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
               disabled={uploadingAvatar}
               onClick={() => fileInputRef.current?.click()}
               aria-label="Upload profile picture"
-              className="absolute -bottom-1 -right-1 h-9 w-9 rounded-full bg-gradient-to-br from-[#2563EB] to-[#6D28D9] text-white flex items-center justify-center shadow-md hover:brightness-110 transition-all"
+              className="absolute -bottom-1 -right-1 h-9 w-9 rounded-full bg-gradient-to-br from-[#2563EB] to-[#6D28D9] text-white flex items-center justify-center shadow-md"
             >
               <Camera className="h-4 w-4" />
             </button>
@@ -141,7 +144,7 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
                   key={preset.id}
                   type="button"
                   onClick={() => setAvatarUrl(preset.url)}
-                  aria-label={`Choose ${preset.label} portrait`}
+                  aria-label={`Choose ${preset.label}`}
                   className={`h-10 w-10 rounded-full overflow-hidden transition-all ${
                     avatarUrl === preset.url
                       ? 'ring-2 ring-[#4F46E5] ring-offset-2 ring-offset-white'
@@ -160,7 +163,7 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
                 type="button"
                 disabled={uploadingAvatar}
                 onClick={() => fileInputRef.current?.click()}
-                className="min-h-[40px] px-3 rounded-xl bg-[#F0F3FA] text-xs font-medium text-[#141B2D] hover:bg-[#E4E9F6]"
+                className="min-h-[40px] px-3 rounded-xl bg-[#F0F3FA] text-xs font-medium text-[#141B2D]"
               >
                 {uploadingAvatar ? 'Uploading...' : 'Upload photo'}
               </button>
@@ -176,10 +179,7 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label
-              htmlFor="prof-name"
-              className="block text-xs font-medium text-[#3C465E] mb-1.5"
-            >
+            <label htmlFor="prof-name" className="block text-xs font-medium text-[#3C465E] mb-1.5">
               Full name
             </label>
             <input
@@ -211,11 +211,32 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
           </div>
         </div>
 
+        {/* Target Exam D-Day Countdown */}
+        <div className="rounded-2xl bg-[#F7F9FC] p-4 space-y-3">
+          <div className="flex items-center gap-2 text-xs font-semibold text-[#141B2D]">
+            <Calendar className="h-4 w-4 text-[#4F46E5]" />
+            <span>Target exam D-Day countdown</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              type="text"
+              maxLength={48}
+              value={examTitle}
+              onChange={(e) => setExamTitle(e.target.value)}
+              placeholder="e.g., NEET 2027, JEE Main, UPSC"
+              className="w-full min-h-[42px] rounded-xl bg-white border border-[#DCE2F0] px-3.5 text-sm text-[#141B2D] focus:outline-none focus:border-[#4F46E5]"
+            />
+            <input
+              type="date"
+              value={examDate}
+              onChange={(e) => setExamDate(e.target.value)}
+              className="w-full min-h-[42px] rounded-xl bg-white border border-[#DCE2F0] px-3.5 text-sm text-[#141B2D] focus:outline-none focus:border-[#4F46E5]"
+            />
+          </div>
+        </div>
+
         <div>
-          <label
-            htmlFor="prof-bio"
-            className="block text-xs font-medium text-[#3C465E] mb-1.5"
-          >
+          <label htmlFor="prof-bio" className="block text-xs font-medium text-[#3C465E] mb-1.5">
             Short study bio
           </label>
           <textarea
@@ -244,7 +265,7 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
                   className={`rounded-xl border px-3.5 py-3 text-left transition-all ${
                     active
                       ? 'border-[#4F46E5] bg-[#EEF2FF] text-[#1E3A8A]'
-                      : 'border-[#E3E8F4] bg-white text-[#3C465E] hover:border-[#C5CEE3]'
+                      : 'border-[#E3E8F4] bg-white text-[#3C465E]'
                   }`}
                 >
                   <p className="text-xs font-semibold">{item.label}</p>
@@ -255,14 +276,10 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
           </div>
         </div>
 
-        {/* Daily goal & Privacy */}
         <div className="pt-4 border-t border-[#EDF1FA] space-y-5">
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label
-                htmlFor="prof-goal"
-                className="text-xs font-medium text-[#3C465E]"
-              >
+              <label htmlFor="prof-goal" className="text-xs font-medium text-[#3C465E]">
                 Daily study target
               </label>
               <span className="font-mono tabular-nums text-xs font-semibold text-[#4F46E5]">
@@ -273,7 +290,7 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
               id="prof-goal"
               type="range"
               min={30}
-              max={480}
+              max={720}
               step={15}
               value={dailyGoalMinutes}
               onChange={(e) => setDailyGoalMinutes(Number(e.target.value))}
@@ -289,8 +306,8 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
                   Share live session with group members
                 </p>
                 <p className="text-xs text-[#56617C] mt-0.5">
-                  When off, only you can see when your timer is running. Your email and private
-                  history are never shared.
+                  When off, your active desk timer stays visible only to you. Email and full history
+                  are always private.
                 </p>
               </div>
             </div>
@@ -320,13 +337,13 @@ export function ProfileView({ user, onUserUpdated, onLogout }: ProfileViewProps)
             </span>
           ) : (
             <span className="text-xs text-[#6E7891]">
-              Changes sync immediately across your groups
+              Changes sync across your study desk and groups
             </span>
           )}
           <button
             type="submit"
             disabled={saving}
-            className="min-h-[46px] px-6 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#6D28D9] text-white text-sm font-semibold study-shadow hover:brightness-105 disabled:opacity-60"
+            className="min-h-[46px] px-6 rounded-xl bg-gradient-to-r from-[#2563EB] to-[#6D28D9] text-white text-sm font-semibold study-shadow disabled:opacity-60"
           >
             {saving ? 'Saving...' : 'Save profile'}
           </button>

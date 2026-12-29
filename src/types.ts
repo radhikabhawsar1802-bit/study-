@@ -16,6 +16,19 @@ export type GroupIconMotif =
   | 'orbit'
   | 'owl';
 
+export interface SubjectItem {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: string;
+}
+
+export interface SubjectWithToday extends SubjectItem {
+  todaySeconds: number;
+  totalSeconds: number;
+  sessionCount: number;
+}
+
 export interface StudentPublicProfile {
   id: string;
   name: string;
@@ -29,6 +42,9 @@ export interface StudentPrivateProfile extends StudentPublicProfile {
   email: string;
   showLiveStatus: boolean;
   dailyGoalMinutes: number;
+  examTitle: string;
+  examDate: string;
+  defaultGroupId: string | null;
   createdAt: string;
 }
 
@@ -41,7 +57,9 @@ export interface LiveMemberSession {
   category: EducationCategory;
   groupId: string | null;
   groupName: string;
+  subjectId: string | null;
   subject: string;
+  subjectColor: string;
   startedAt: string;
 }
 
@@ -55,6 +73,7 @@ export interface GroupSummary {
   ownerId: string;
   memberCount: number;
   totalStudySeconds: number;
+  todayStudySeconds: number;
   activeCount: number;
   isMember: boolean;
   role: 'owner' | 'member' | null;
@@ -69,6 +88,7 @@ export interface GroupMemberStat {
   category: EducationCategory;
   role: 'owner' | 'member';
   joinedAt: string;
+  todayStudySeconds: number;
   totalStudySeconds: number;
   weeklyStudySeconds: number;
   sessionCount: number;
@@ -77,6 +97,7 @@ export interface GroupMemberStat {
     sessionId: string;
     startedAt: string;
     subject: string;
+    subjectColor: string;
   } | null;
 }
 
@@ -88,7 +109,9 @@ export interface StudySessionRecord {
   userAvatarUrl?: string;
   groupId: string | null;
   groupName: string;
+  subjectId?: string | null;
   subject: string;
+  subjectColor?: string;
   startedAt: string;
   endedAt: string;
   durationSeconds: number;
@@ -107,6 +130,22 @@ export interface DailySeriesPoint {
   seconds: number;
 }
 
+export interface TimelineBlock {
+  sessionId: string;
+  subject: string;
+  subjectColor: string;
+  hour: number;
+  startMinute: number;
+  endMinute: number;
+}
+
+export interface SubjectBreakdownItem {
+  subject: string;
+  subjectColor: string;
+  seconds: number;
+  sessions: number;
+}
+
 export interface PeriodStats {
   dailySeconds: number;
   weeklySeconds: number;
@@ -123,6 +162,7 @@ export interface PeriodStats {
 export interface DashboardPayload {
   user: StudentPrivateProfile;
   stats: PeriodStats;
+  subjects: SubjectWithToday[];
   activeSession: LiveMemberSession | null;
   myGroups: GroupSummary[];
   discoverGroups: GroupSummary[];
@@ -136,6 +176,8 @@ export interface SessionsStatsPayload {
   dailySeries: DailySeriesPoint[];
   weeklySeries: DailySeriesPoint[];
   monthlySeries: DailySeriesPoint[];
+  todayBlocks: TimelineBlock[];
+  subjectBreakdown: SubjectBreakdownItem[];
   groupBreakdown: Array<{
     groupId: string | null;
     groupName: string;

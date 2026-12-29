@@ -21,6 +21,7 @@ import type {
   DashboardPayload,
   SessionsStatsPayload,
   StudentPrivateProfile,
+  SubjectWithToday,
 } from './types';
 
 type TabKey = 'home' | 'focus' | 'groups' | 'stats' | 'profile';
@@ -168,10 +169,15 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  async function handleStartSession(groupId: string | null, subject: string) {
+  async function handleStartSession(
+    groupId: string | null,
+    subject: string,
+    subjectId?: string | null,
+    subjectColor?: string
+  ) {
     setBusyAction(true);
     try {
-      await api.startSession({ groupId, subject });
+      await api.startSession({ groupId, subject, subjectId, subjectColor });
       await refreshDashboard();
       setNowMs(Date.now());
       showToast('Live study session started.');
@@ -180,6 +186,10 @@ export default function App() {
     } finally {
       setBusyAction(false);
     }
+  }
+
+  function handleStartSubjectSession(subject: SubjectWithToday, groupId: string | null) {
+    void handleStartSession(groupId, subject.name, subject.id, subject.color);
   }
 
   async function handleStopSession() {
@@ -386,6 +396,7 @@ export default function App() {
               data={dashboard}
               nowMs={nowMs}
               busyAction={busyAction}
+              onStartSubjectSession={handleStartSubjectSession}
               onStartQuickSession={(groupId) =>
                 void handleStartSession(groupId ?? null, 'Focused study session')
               }
@@ -398,6 +409,7 @@ export default function App() {
               onOpenGroupDetail={openGroupDetail}
               onOpenStats={() => setActiveTab('stats')}
               onCreateGroup={openCreateGroup}
+              onRefresh={refreshDashboard}
             />
           )}
 
@@ -410,6 +422,7 @@ export default function App() {
           {activeTab === 'focus' && dashboard && (
             <FocusTimerView
               activeSession={dashboard.activeSession}
+              subjects={dashboard.subjects}
               myGroups={dashboard.myGroups}
               livePeers={dashboard.livePeers}
               nowMs={nowMs}

@@ -19,6 +19,13 @@ type GroupIconMotif =
   | 'orbit'
   | 'owl';
 
+interface StoredSubject {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: string;
+}
+
 interface StoredUser {
   id: string;
   name: string;
@@ -31,6 +38,10 @@ interface StoredUser {
   bio: string;
   showLiveStatus: boolean;
   dailyGoalMinutes: number;
+  examTitle?: string;
+  examDate?: string;
+  defaultGroupId?: string | null;
+  subjects?: StoredSubject[];
   createdAt: string;
   isCommunityProfile?: boolean;
 }
@@ -59,7 +70,9 @@ interface StoredActiveSession {
   id: string;
   userId: string;
   groupId: string | null;
+  subjectId?: string | null;
   subject: string;
+  subjectColor?: string;
   startedAt: string;
 }
 
@@ -67,7 +80,9 @@ interface StoredCompletedSession {
   id: string;
   userId: string;
   groupId: string | null;
+  subjectId?: string | null;
   subject: string;
+  subjectColor?: string;
   startedAt: string;
   endedAt: string;
   durationSeconds: number;
@@ -102,6 +117,16 @@ const VALID_MOTIFS = new Set<GroupIconMotif>([
   'orbit',
   'owl',
 ]);
+const VALID_SUBJECT_COLORS = new Set([
+  '#2563EB',
+  '#4F46E5',
+  '#7C3AED',
+  '#0284C7',
+  '#0D9488',
+  '#6366F1',
+  '#9333EA',
+  '#E11D48',
+]);
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), '.data');
@@ -110,7 +135,6 @@ const AVATAR_DIR = path.join(DATA_DIR, 'avatars');
 const SESSION_COOKIE_NAME = 'studysphere_session';
 const SESSION_MAX_AGE_SECONDS = 60 * 60 * 24 * 7;
 
-// Ephemeral in-memory fallback when SESSION_SECRET env var isn't supplied
 const SESSION_SECRET =
   process.env.SESSION_SECRET && process.env.SESSION_SECRET.length >= 16
     ? process.env.SESSION_SECRET
@@ -122,6 +146,70 @@ const DEFAULT_AVATARS = new Set([
   '/src/assets/images/avatar_student_3_1798548192226.jpg',
   '/src/assets/images/avatar_student_4_1798548193283.jpg',
 ]);
+
+const SEED_GROUP_IDS = new Set([
+  'grp_med_circle',
+  'grp_math_atelier',
+  'grp_cs_studio',
+  'grp_school_lantern',
+]);
+
+function getStarterSubjects(category: EducationCategory): StoredSubject[] {
+  const now = new Date().toISOString();
+  const defs: Record<EducationCategory, Array<{ name: string; color: string }>> = {
+    competitive_exams: [
+      { name: 'Physics', color: '#2563EB' },
+      { name: 'Chemistry', color: '#7C3AED' },
+      { name: 'Biology / Maths', color: '#0D9488' },
+      { name: 'Mock Test & Revision', color: '#4F46E5' },
+    ],
+    school: [
+      { name: 'Mathematics', color: '#2563EB' },
+      { name: 'Science', color: '#0D9488' },
+      { name: 'English', color: '#7C3AED' },
+      { name: 'Social Studies', color: '#6366F1' },
+    ],
+    college: [
+      { name: 'Core Lectures', color: '#2563EB' },
+      { name: 'Assignments', color: '#4F46E5' },
+      { name: 'Exam Prep', color: '#7C3AED' },
+      { name: 'Reading & Notes', color: '#0284C7' },
+    ],
+    skills: [
+      { name: 'Coding & Practice', color: '#2563EB' },
+      { name: 'Projects', color: '#7C3AED' },
+      { name: 'Theory & Concepts', color: '#0D9488' },
+      { name: 'Review', color: '#6366F1' },
+    ],
+  };
+  return (defs[category] || defs.college).map((item, idx) => ({
+    id: `sub_${crypto.randomBytes(5).toString('hex')}_${idx}`,
+    name: item.name,
+    color: item.color,
+    createdAt: now,
+  }));
+}
+
+function ensureUserDefaults(user: StoredUser): boolean {
+  let changed = false;
+  if (!Array.isArray(user.subjects) || user.subjects.length === 0) {
+    user.subjects = getStarterSubjects(user.category);
+    changed = true;
+  }
+  if (typeof user.examTitle !== 'string') {
+    user.examTitle = '';
+    changed = true;
+  }
+  if (typeof user.examDate !== 'string') {
+    user.examDate = '';
+    changed = true;
+  }
+  if (user.defaultGroupId === undefined) {
+    user.defaultGroupId = null;
+    changed = true;
+  }
+  return changed;
+}
 
 function ensureDirectories() {
   fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -187,8 +275,7 @@ function verifyToken(token: string): string | null {
 function parseCookies(cookieHeader: string | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   if (!cookieHeader) return out;
-  const pairs = cookieHeader.split(';');
-  for (const pair of pairs) {
+  for (const pair of cookieHeader.split(';')) {
     const idx = pair.indexOf('=');
     if (idx === -1) continue;
     const key = pair.slice(0, idx).trim();
@@ -216,256 +303,14 @@ function clearSessionCookie(res: Response) {
   );
 }
 
-function createInitialSeed(): DatabaseSchema {
-  const now = Date.now();
-  const hoursAgo = (h: number) => new Date(now - h * 3600 * 1000).toISOString();
-  const daysAgo = (d: number, hourOffset = 14) => {
-    const dt = new Date(now - d * 24 * 3600 * 1000);
-    dt.setHours(hourOffset, 0, 0, 0);
-    return dt.toISOString();
-  };
-
-  // Unreachable random passwords for community showcase peers
-  const mkLockedPass = () => hashPassword(crypto.randomBytes(32).toString('hex'));
-
-  const u1 = mkLockedPass();
-  const u2 = mkLockedPass();
-  const u3 = mkLockedPass();
-  const u4 = mkLockedPass();
-
-  const users: StoredUser[] = [
-    {
-      id: 'usr_maya_seed',
-      name: 'Maya Patel',
-      username: 'mayapatel',
-      email: 'maya.seed@studysphere.local',
-      passwordHash: u1.hash,
-      passwordSalt: u1.salt,
-      avatarUrl: '/src/assets/images/avatar_student_1_1798548192203.jpg',
-      category: 'competitive_exams',
-      bio: 'Preparing for medical entrance exams with calm daily Pomodoro blocks.',
-      showLiveStatus: true,
-      dailyGoalMinutes: 240,
-      createdAt: daysAgo(45),
-      isCommunityProfile: true,
-    },
-    {
-      id: 'usr_daniel_seed',
-      name: 'Daniel Chen',
-      username: 'danielchen',
-      email: 'daniel.seed@studysphere.local',
-      passwordHash: u2.hash,
-      passwordSalt: u2.salt,
-      avatarUrl: '/src/assets/images/avatar_student_2_1798548192359.jpg',
-      category: 'college',
-      bio: 'Applied math junior studying calculus, probability, and linear algebra.',
-      showLiveStatus: true,
-      dailyGoalMinutes: 180,
-      createdAt: daysAgo(38),
-      isCommunityProfile: true,
-    },
-    {
-      id: 'usr_elena_seed',
-      name: 'Elena Brooks',
-      username: 'elenabrooks',
-      email: 'elena.seed@studysphere.local',
-      passwordHash: u3.hash,
-      passwordSalt: u3.salt,
-      avatarUrl: '/src/assets/images/avatar_student_3_1798548192226.jpg',
-      category: 'competitive_exams',
-      bio: 'Focused on organic chemistry, biology revision, and steady evening reviews.',
-      showLiveStatus: true,
-      dailyGoalMinutes: 210,
-      createdAt: daysAgo(52),
-      isCommunityProfile: true,
-    },
-    {
-      id: 'usr_rohan_seed',
-      name: 'Rohan Sharma',
-      username: 'rohansharma',
-      email: 'rohan.seed@studysphere.local',
-      passwordHash: u4.hash,
-      passwordSalt: u4.salt,
-      avatarUrl: '/src/assets/images/avatar_student_4_1798548193283.jpg',
-      category: 'skills',
-      bio: 'Learning algorithms, systems design, and full-stack TypeScript.',
-      showLiveStatus: true,
-      dailyGoalMinutes: 150,
-      createdAt: daysAgo(29),
-      isCommunityProfile: true,
-    },
-  ];
-
-  const groups: StoredGroup[] = [
-    {
-      id: 'grp_med_circle',
-      name: 'Calm Med Prep Circle',
-      description:
-        'A quiet accountability room for biology, organic chemistry, and anatomy revision.',
-      category: 'competitive_exams',
-      visibility: 'public',
-      iconMotif: 'lotus',
-      ownerId: 'usr_maya_seed',
-      inviteCode: 'LOTU-4829',
-      baseStudySeconds: 108 * 3600,
-      members: [
-        { userId: 'usr_maya_seed', role: 'owner', joinedAt: daysAgo(45) },
-        { userId: 'usr_elena_seed', role: 'member', joinedAt: daysAgo(40) },
-      ],
-      createdAt: daysAgo(45),
-    },
-    {
-      id: 'grp_math_atelier',
-      name: 'Calculus & Proof Atelier',
-      description:
-        'Collaborative silent study sessions for college mathematics, physics, and problem sets.',
-      category: 'college',
-      visibility: 'public',
-      iconMotif: 'compass',
-      ownerId: 'usr_daniel_seed',
-      inviteCode: 'MATH-7315',
-      baseStudySeconds: 38 * 3600,
-      members: [
-        { userId: 'usr_daniel_seed', role: 'owner', joinedAt: daysAgo(38) },
-        { userId: 'usr_rohan_seed', role: 'member', joinedAt: daysAgo(24) },
-      ],
-      createdAt: daysAgo(38),
-    },
-    {
-      id: 'grp_cs_studio',
-      name: 'Algorithms & Code Lab',
-      description:
-        'Build consistency with data structures, systems reading, and project sprints.',
-      category: 'skills',
-      visibility: 'public',
-      iconMotif: 'atom',
-      ownerId: 'usr_rohan_seed',
-      inviteCode: 'CODE-6190',
-      baseStudySeconds: 11 * 3600 + 20 * 60,
-      members: [
-        { userId: 'usr_rohan_seed', role: 'owner', joinedAt: daysAgo(29) },
-        { userId: 'usr_daniel_seed', role: 'member', joinedAt: daysAgo(19) },
-      ],
-      createdAt: daysAgo(29),
-    },
-    {
-      id: 'grp_school_lantern',
-      name: 'Morning Revision Room',
-      description:
-        'Peaceful early-morning school class revision across sciences, literature, and history.',
-      category: 'school',
-      visibility: 'public',
-      iconMotif: 'lantern',
-      ownerId: 'usr_elena_seed',
-      inviteCode: 'DAWN-3054',
-      baseStudySeconds: 3 * 3600 + 40 * 60,
-      members: [
-        { userId: 'usr_elena_seed', role: 'owner', joinedAt: daysAgo(20) },
-        { userId: 'usr_maya_seed', role: 'member', joinedAt: daysAgo(16) },
-      ],
-      createdAt: daysAgo(20),
-    },
-  ];
-
-  const completedSessions: StoredCompletedSession[] = [
-    {
-      id: 'ses_seed_1',
-      userId: 'usr_maya_seed',
-      groupId: 'grp_med_circle',
-      subject: 'Neuroanatomy flashcards',
-      startedAt: daysAgo(1, 9),
-      endedAt: daysAgo(1, 11),
-      durationSeconds: 7200,
-    },
-    {
-      id: 'ses_seed_2',
-      userId: 'usr_elena_seed',
-      groupId: 'grp_med_circle',
-      subject: 'Organic reaction mechanisms',
-      startedAt: daysAgo(1, 18),
-      endedAt: daysAgo(1, 20),
-      durationSeconds: 7200,
-    },
-    {
-      id: 'ses_seed_3',
-      userId: 'usr_maya_seed',
-      groupId: 'grp_med_circle',
-      subject: 'Cell physiology practice set',
-      startedAt: daysAgo(2, 14),
-      endedAt: daysAgo(2, 17),
-      durationSeconds: 10800,
-    },
-    {
-      id: 'ses_seed_4',
-      userId: 'usr_daniel_seed',
-      groupId: 'grp_math_atelier',
-      subject: 'Eigenvalues & spectral theorem',
-      startedAt: daysAgo(1, 15),
-      endedAt: daysAgo(1, 17),
-      durationSeconds: 7200,
-    },
-    {
-      id: 'ses_seed_5',
-      userId: 'usr_rohan_seed',
-      groupId: 'grp_math_atelier',
-      subject: 'Discrete probability proofs',
-      startedAt: daysAgo(2, 10),
-      endedAt: daysAgo(2, 12),
-      durationSeconds: 7200,
-    },
-    {
-      id: 'ses_seed_6',
-      userId: 'usr_rohan_seed',
-      groupId: 'grp_cs_studio',
-      subject: 'Graph traversal practice',
-      startedAt: daysAgo(1, 11),
-      endedAt: daysAgo(1, 13),
-      durationSeconds: 5400,
-    },
-    {
-      id: 'ses_seed_7',
-      userId: 'usr_daniel_seed',
-      groupId: 'grp_cs_studio',
-      subject: 'Dynamic programming notes',
-      startedAt: daysAgo(3, 19),
-      endedAt: daysAgo(3, 21),
-      durationSeconds: 6000,
-    },
-    {
-      id: 'ses_seed_8',
-      userId: 'usr_elena_seed',
-      groupId: 'grp_school_lantern',
-      subject: 'Morning reading summary',
-      startedAt: daysAgo(1, 7),
-      endedAt: daysAgo(1, 8),
-      durationSeconds: 3600,
-    },
-  ];
-
-  // Live peers actively studying so groups feel alive right away
-  const activeSessions: StoredActiveSession[] = [
-    {
-      id: 'act_seed_maya',
-      userId: 'usr_maya_seed',
-      groupId: 'grp_med_circle',
-      subject: 'Cardiology chapter review',
-      startedAt: hoursAgo(0.72),
-    },
-    {
-      id: 'act_seed_daniel',
-      userId: 'usr_daniel_seed',
-      groupId: 'grp_math_atelier',
-      subject: 'Multivariable integrals',
-      startedAt: hoursAgo(0.41),
-    },
-  ];
-
+// 100% clean real-only database: zero demo students, zero fake sessions, zero fake study hours
+function createEmptyDatabase(): DatabaseSchema {
   return {
-    version: 1,
-    users,
-    groups,
-    activeSessions,
-    completedSessions,
+    version: 2,
+    users: [],
+    groups: [],
+    activeSessions: [],
+    completedSessions: [],
   };
 }
 
@@ -474,7 +319,7 @@ let db: DatabaseSchema = loadDatabase();
 function loadDatabase(): DatabaseSchema {
   ensureDirectories();
   if (!fs.existsSync(DB_FILE)) {
-    const initial = createInitialSeed();
+    const initial = createEmptyDatabase();
     saveDatabase(initial);
     return initial;
   }
@@ -490,9 +335,70 @@ function loadDatabase(): DatabaseSchema {
     ) {
       throw new Error('Malformed DB');
     }
+
+    let dirty = false;
+
+    // Strip any previously seeded demo community profiles & fake sessions
+    const seedUserIds = new Set(
+      parsed.users.filter((u) => u.isCommunityProfile).map((u) => u.id)
+    );
+    if (seedUserIds.size > 0) {
+      parsed.users = parsed.users.filter((u) => !u.isCommunityProfile);
+      dirty = true;
+    }
+
+    const beforeActive = parsed.activeSessions.length;
+    parsed.activeSessions = parsed.activeSessions.filter(
+      (a) => !a.id.startsWith('act_seed_') && !seedUserIds.has(a.userId)
+    );
+    if (parsed.activeSessions.length !== beforeActive) dirty = true;
+
+    const beforeCompleted = parsed.completedSessions.length;
+    parsed.completedSessions = parsed.completedSessions.filter(
+      (s) => !s.id.startsWith('ses_seed_') && !seedUserIds.has(s.userId)
+    );
+    if (parsed.completedSessions.length !== beforeCompleted) dirty = true;
+
+    // Clean seed members & fake baseStudySeconds from groups, keeping any real members intact
+    const cleanedGroups: StoredGroup[] = [];
+    for (const grp of parsed.groups) {
+      const realMembers = grp.members.filter((m) => !seedUserIds.has(m.userId));
+      if (realMembers.length !== grp.members.length) {
+        grp.members = realMembers;
+        dirty = true;
+      }
+      if (SEED_GROUP_IDS.has(grp.id) && grp.baseStudySeconds > 0) {
+        grp.baseStudySeconds = 0;
+        dirty = true;
+      }
+      if (realMembers.length === 0 && SEED_GROUP_IDS.has(grp.id)) {
+        dirty = true;
+        continue;
+      }
+      if (realMembers.length > 0 && seedUserIds.has(grp.ownerId)) {
+        grp.ownerId = realMembers[0].userId;
+        realMembers[0].role = 'owner';
+        dirty = true;
+      }
+      cleanedGroups.push(grp);
+    }
+    parsed.groups = cleanedGroups;
+
+    for (const user of parsed.users) {
+      if (ensureUserDefaults(user)) dirty = true;
+    }
+
+    if (parsed.version !== 2) {
+      parsed.version = 2;
+      dirty = true;
+    }
+
+    if (dirty) {
+      saveDatabase(parsed);
+    }
     return parsed;
   } catch {
-    const initial = createInitialSeed();
+    const initial = createEmptyDatabase();
     saveDatabase(initial);
     return initial;
   }
@@ -505,7 +411,6 @@ function saveDatabase(data: DatabaseSchema = db) {
   fs.renameSync(tmpFile, DB_FILE);
 }
 
-// SSE client registry for real-time updates
 interface SseClient {
   id: string;
   userId: string;
@@ -532,11 +437,10 @@ function broadcastEvent(
 
 function getGroupAudience(group: StoredGroup | null): Set<string> | undefined {
   if (!group) return undefined;
-  if (group.visibility === 'public') return undefined; // all authenticated users
+  if (group.visibility === 'public') return undefined;
   return new Set(group.members.map((m) => m.userId));
 }
 
-// Basic sliding-window auth rate limiter
 const authAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function rateLimitAuth(req: Request, res: Response, next: NextFunction) {
@@ -567,11 +471,15 @@ function toPublicProfile(user: StoredUser) {
 }
 
 function toPrivateProfile(user: StoredUser) {
+  ensureUserDefaults(user);
   return {
     ...toPublicProfile(user),
     email: user.email,
     showLiveStatus: user.showLiveStatus,
     dailyGoalMinutes: user.dailyGoalMinutes,
+    examTitle: user.examTitle || '',
+    examDate: user.examDate || '',
+    defaultGroupId: user.defaultGroupId || null,
     createdAt: user.createdAt,
   };
 }
@@ -598,11 +506,31 @@ function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && email.length <= 120;
 }
 
+function isValidColor(color: string): boolean {
+  return VALID_SUBJECT_COLORS.has(color.toUpperCase());
+}
+
+function getLocalDayKey(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 function getGroupTotalSeconds(group: StoredGroup): number {
   const recorded = db.completedSessions
     .filter((s) => s.groupId === group.id)
     .reduce((sum, s) => sum + s.durationSeconds, 0);
-  return group.baseStudySeconds + recorded;
+  return Math.max(0, group.baseStudySeconds || 0) + recorded;
+}
+
+function getGroupTodaySeconds(group: StoredGroup): number {
+  const todayKey = getLocalDayKey(new Date());
+  return db.completedSessions
+    .filter(
+      (s) => s.groupId === group.id && getLocalDayKey(new Date(s.startedAt)) === todayKey
+    )
+    .reduce((sum, s) => sum + s.durationSeconds, 0);
 }
 
 function toGroupSummary(group: StoredGroup, viewerId: string) {
@@ -625,6 +553,7 @@ function toGroupSummary(group: StoredGroup, viewerId: string) {
     ownerId: group.ownerId,
     memberCount: group.members.length,
     totalStudySeconds: getGroupTotalSeconds(group),
+    todayStudySeconds: getGroupTodaySeconds(group),
     activeCount,
     isMember: Boolean(member),
     role: member ? member.role : null,
@@ -647,13 +576,16 @@ function toLiveMemberSession(active: StoredActiveSession) {
     category: user.category,
     groupId: active.groupId,
     groupName: group ? group.name : 'Solo Focus',
+    subjectId: active.subjectId || null,
     subject: active.subject,
+    subjectColor: active.subjectColor || '#4F46E5',
     startedAt: active.startedAt,
   };
 }
 
 function toGroupDetail(group: StoredGroup, viewerId: string) {
   const summary = toGroupSummary(group, viewerId);
+  const todayKey = getLocalDayKey(new Date());
   const weekCutoff = Date.now() - 7 * 24 * 3600 * 1000;
 
   const groupSessions = db.completedSessions
@@ -669,6 +601,9 @@ function toGroupDetail(group: StoredGroup, viewerId: string) {
         (sum, s) => sum + s.durationSeconds,
         0
       );
+      const todayStudySeconds = memberSessions
+        .filter((s) => getLocalDayKey(new Date(s.startedAt)) === todayKey)
+        .reduce((sum, s) => sum + s.durationSeconds, 0);
       const weeklyStudySeconds = memberSessions
         .filter((s) => new Date(s.startedAt).getTime() >= weekCutoff)
         .reduce((sum, s) => sum + s.durationSeconds, 0);
@@ -676,7 +611,7 @@ function toGroupDetail(group: StoredGroup, viewerId: string) {
       const active = db.activeSessions.find(
         (a) =>
           a.userId === m.userId &&
-          a.groupId === group.id &&
+          (a.groupId === group.id || a.groupId === null) &&
           (user.showLiveStatus || user.id === viewerId)
       );
 
@@ -688,6 +623,7 @@ function toGroupDetail(group: StoredGroup, viewerId: string) {
         category: user.category,
         role: m.role,
         joinedAt: m.joinedAt,
+        todayStudySeconds,
         totalStudySeconds,
         weeklyStudySeconds,
         sessionCount: memberSessions.length,
@@ -697,6 +633,7 @@ function toGroupDetail(group: StoredGroup, viewerId: string) {
               sessionId: active.id,
               startedAt: active.startedAt,
               subject: active.subject,
+              subjectColor: active.subjectColor || '#4F46E5',
             }
           : null,
       };
@@ -704,12 +641,17 @@ function toGroupDetail(group: StoredGroup, viewerId: string) {
     .filter((item): item is NonNullable<typeof item> => item !== null)
     .sort((a, b) => {
       if (a.isStudying !== b.isStudying) return a.isStudying ? -1 : 1;
+      if (b.todayStudySeconds !== a.todayStudySeconds) {
+        return b.todayStudySeconds - a.todayStudySeconds;
+      }
       return b.totalStudySeconds - a.totalStudySeconds;
     });
 
   const liveMembers = db.activeSessions
-    .filter((a) => a.groupId === group.id)
     .filter((a) => {
+      const isMember = group.members.some((m) => m.userId === a.userId);
+      if (!isMember) return false;
+      if (a.groupId !== group.id && a.groupId !== null) return false;
       const u = db.users.find((usr) => usr.id === a.userId);
       if (!u) return false;
       return u.showLiveStatus || u.id === viewerId;
@@ -721,6 +663,7 @@ function toGroupDetail(group: StoredGroup, viewerId: string) {
     const u = db.users.find((usr) => usr.id === s.userId);
     return {
       ...s,
+      subjectColor: s.subjectColor || '#4F46E5',
       userName: u?.name || 'Student',
       userUsername: u?.username || 'student',
       userAvatarUrl: u?.avatarUrl || '',
@@ -737,11 +680,28 @@ function toGroupDetail(group: StoredGroup, viewerId: string) {
   };
 }
 
-function getLocalDayKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, '0');
-  const d = String(date.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+function computeUserSubjectsWithStats(user: StoredUser) {
+  ensureUserDefaults(user);
+  const todayKey = getLocalDayKey(new Date());
+  const userSessions = db.completedSessions.filter((s) => s.userId === user.id);
+
+  return (user.subjects || []).map((subject) => {
+    const matching = userSessions.filter(
+      (s) =>
+        (s.subjectId && s.subjectId === subject.id) ||
+        (!s.subjectId && s.subject.toLowerCase() === subject.name.toLowerCase())
+    );
+    const todaySeconds = matching
+      .filter((s) => getLocalDayKey(new Date(s.startedAt)) === todayKey)
+      .reduce((sum, s) => sum + s.durationSeconds, 0);
+    const totalSeconds = matching.reduce((sum, s) => sum + s.durationSeconds, 0);
+    return {
+      ...subject,
+      todaySeconds,
+      totalSeconds,
+      sessionCount: matching.length,
+    };
+  });
 }
 
 function computeUserStats(user: StoredUser) {
@@ -787,7 +747,6 @@ function computeUserStats(user: StoredUser) {
     }
   }
 
-  // Compute current streak
   let currentStreakDays = 0;
   const cursor = new Date(now);
   cursor.setHours(0, 0, 0, 0);
@@ -799,7 +758,6 @@ function computeUserStats(user: StoredUser) {
     cursor.setDate(cursor.getDate() - 1);
   }
 
-  // Series builders
   const weeklySeries = Array.from({ length: 7 }, (_, i) => {
     const dt = new Date(now);
     dt.setDate(now.getDate() - (6 - i));
@@ -814,7 +772,6 @@ function computeUserStats(user: StoredUser) {
     };
   });
 
-  // Daily breakdown: 6 four-hour blocks for today
   const dailySeries = Array.from({ length: 6 }, (_, i) => {
     const startHour = i * 4;
     const endHour = startHour + 4;
@@ -835,7 +792,6 @@ function computeUserStats(user: StoredUser) {
     return { date: `${todayKey}-${startHour}`, label, seconds };
   });
 
-  // Monthly breakdown: 5 rolling 6-day windows
   const monthlySeries = Array.from({ length: 6 }, (_, i) => {
     const end = new Date(now);
     end.setDate(now.getDate() - (5 - i) * 5);
@@ -856,7 +812,72 @@ function computeUserStats(user: StoredUser) {
     };
   });
 
-  const groupMap = new Map<string, { groupId: string | null; groupName: string; seconds: number; sessions: number }>();
+  // YPT-style 24-hour timetable minute blocks for today
+  const todayBlocks: Array<{
+    sessionId: string;
+    subject: string;
+    subjectColor: string;
+    hour: number;
+    startMinute: number;
+    endMinute: number;
+  }> = [];
+
+  for (const s of userSessions) {
+    const start = new Date(s.startedAt);
+    const end = new Date(s.endedAt);
+    if (getLocalDayKey(start) !== todayKey && getLocalDayKey(end) !== todayKey) {
+      continue;
+    }
+    const dayStart = new Date(now);
+    dayStart.setHours(0, 0, 0, 0);
+    const dayEnd = new Date(now);
+    dayEnd.setHours(23, 59, 59, 999);
+    const clippedStart = start < dayStart ? dayStart : start;
+    const clippedEnd = end > dayEnd ? dayEnd : end;
+    let startMin = clippedStart.getHours() * 60 + clippedStart.getMinutes();
+    const endMin = Math.max(
+      startMin + 1,
+      clippedEnd.getHours() * 60 + clippedEnd.getMinutes()
+    );
+    while (startMin < endMin && startMin < 1440) {
+      const hour = Math.floor(startMin / 60);
+      const hourBoundary = (hour + 1) * 60;
+      const segEnd = Math.min(endMin, hourBoundary);
+      todayBlocks.push({
+        sessionId: s.id,
+        subject: s.subject,
+        subjectColor: s.subjectColor || '#4F46E5',
+        hour,
+        startMinute: startMin % 60,
+        endMinute: segEnd === hourBoundary ? 60 : segEnd % 60,
+      });
+      startMin = segEnd;
+    }
+  }
+
+  // Subject breakdown
+  const subjectMap = new Map<
+    string,
+    { subject: string; subjectColor: string; seconds: number; sessions: number }
+  >();
+  for (const s of userSessions) {
+    const key = s.subject.toLowerCase();
+    const existing = subjectMap.get(key) || {
+      subject: s.subject,
+      subjectColor: s.subjectColor || '#4F46E5',
+      seconds: 0,
+      sessions: 0,
+    };
+    existing.seconds += s.durationSeconds;
+    existing.sessions += 1;
+    subjectMap.set(key, existing);
+  }
+
+  // Group breakdown
+  const groupMap = new Map<
+    string,
+    { groupId: string | null; groupName: string; seconds: number; sessions: number }
+  >();
   for (const s of userSessions) {
     const key = s.groupId || 'solo';
     const grp = s.groupId ? db.groups.find((g) => g.id === s.groupId) : null;
@@ -875,6 +896,7 @@ function computeUserStats(user: StoredUser) {
     const grp = s.groupId ? db.groups.find((g) => g.id === s.groupId) : null;
     return {
       ...s,
+      subjectColor: s.subjectColor || '#4F46E5',
       groupName: grp ? grp.name : 'Solo Focus',
     };
   });
@@ -895,6 +917,8 @@ function computeUserStats(user: StoredUser) {
     dailySeries,
     weeklySeries,
     monthlySeries,
+    todayBlocks,
+    subjectBreakdown: Array.from(subjectMap.values()).sort((a, b) => b.seconds - a.seconds),
     groupBreakdown: Array.from(groupMap.values()).sort((a, b) => b.seconds - a.seconds),
     sessions,
   };
@@ -928,6 +952,7 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
     res.status(401).json({ error: 'Account not found. Please sign in again.' });
     return;
   }
+  ensureUserDefaults(user);
   req.user = user;
   next();
 }
@@ -935,13 +960,8 @@ function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
 function csrfGuard(req: Request, res: Response, next: NextFunction) {
   const method = req.method.toUpperCase();
   if (['GET', 'HEAD', 'OPTIONS'].includes(method)) return next();
-
-  // If authenticated via explicit Bearer header, CSRF cookie attack does not apply
   if (req.headers.authorization?.startsWith('Bearer ')) return next();
-
-  const customHeader = req.headers['x-requested-with'];
-  if (customHeader === 'StudySphere') return next();
-
+  if (req.headers['x-requested-with'] === 'StudySphere') return next();
   const origin = req.headers.origin;
   const host = (req.headers['x-forwarded-host'] as string | undefined) || req.headers.host;
   if (origin && host) {
@@ -949,10 +969,9 @@ function csrfGuard(req: Request, res: Response, next: NextFunction) {
       const originHost = new URL(origin).host;
       if (originHost === host) return next();
     } catch {
-      // fall through to rejection
+      // fall through
     }
   }
-
   res.status(403).json({ error: 'Request origin could not be verified.' });
 }
 
@@ -965,14 +984,12 @@ async function startServer() {
   app.use(express.json({ limit: '1.5mb' }));
   app.use('/api', csrfGuard);
 
-  // Security headers for non-iframe-breaking defense
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     next();
   });
 
-  // Safe uploaded avatar serving route
   app.get('/api/avatars/:filename', (req, res) => {
     const filename = req.params.filename;
     if (!/^[a-zA-Z0-9_-]+\.(png|jpg|webp)$/.test(filename)) {
@@ -1048,24 +1065,15 @@ async function startServer() {
       category,
       bio,
       showLiveStatus: true,
-      dailyGoalMinutes: 120,
+      dailyGoalMinutes: 240,
+      examTitle: '',
+      examDate: '',
+      defaultGroupId: null,
+      subjects: getStarterSubjects(category),
       createdAt: new Date().toISOString(),
     };
 
     db.users.push(newUser);
-
-    // Automatically add new student to a welcoming matching public group
-    const matchingGroup =
-      db.groups.find((g) => g.visibility === 'public' && g.category === category) ||
-      db.groups.find((g) => g.visibility === 'public');
-    if (matchingGroup && !matchingGroup.members.some((m) => m.userId === newUser.id)) {
-      matchingGroup.members.push({
-        userId: newUser.id,
-        role: 'member',
-        joinedAt: newUser.createdAt,
-      });
-    }
-
     saveDatabase();
 
     const token = signToken(newUser.id);
@@ -1099,18 +1107,16 @@ async function startServer() {
     res.json({ token, user: toPrivateProfile(user) });
   });
 
-  // Auth: Logout
   app.post('/api/auth/logout', (_req, res) => {
     clearSessionCookie(res);
     res.json({ ok: true });
   });
 
-  // Auth: Current user
   app.get('/api/auth/me', requireAuth, (req: AuthedRequest, res) => {
     res.json({ user: toPrivateProfile(req.user!) });
   });
 
-  // Profile: Update details
+  // Profile update (includes YPT exam D-Day & default group)
   app.patch('/api/profile', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     if (typeof req.body?.name === 'string') {
@@ -1159,7 +1165,27 @@ async function startServer() {
       user.showLiveStatus = req.body.showLiveStatus;
     }
     if (typeof req.body?.dailyGoalMinutes === 'number' && Number.isFinite(req.body.dailyGoalMinutes)) {
-      user.dailyGoalMinutes = Math.min(720, Math.max(15, Math.round(req.body.dailyGoalMinutes)));
+      user.dailyGoalMinutes = Math.min(960, Math.max(15, Math.round(req.body.dailyGoalMinutes)));
+    }
+    if (typeof req.body?.examTitle === 'string') {
+      user.examTitle = req.body.examTitle.trim().slice(0, 48);
+    }
+    if (typeof req.body?.examDate === 'string') {
+      const d = req.body.examDate.trim();
+      if (d === '' || /^\d{4}-\d{2}-\d{2}$/.test(d)) {
+        user.examDate = d;
+      } else {
+        res.status(400).json({ error: 'Exam date must be in YYYY-MM-DD format.' });
+        return;
+      }
+    }
+    if (req.body?.defaultGroupId === null) {
+      user.defaultGroupId = null;
+    } else if (typeof req.body?.defaultGroupId === 'string') {
+      const grp = db.groups.find((g) => g.id === req.body.defaultGroupId);
+      if (grp && grp.members.some((m) => m.userId === user.id)) {
+        user.defaultGroupId = grp.id;
+      }
     }
 
     saveDatabase();
@@ -1167,7 +1193,6 @@ async function startServer() {
     res.json({ user: toPrivateProfile(user) });
   });
 
-  // Profile: Upload avatar image safely to disk
   app.post('/api/profile/avatar', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const raw = String(req.body?.imageDataUrl || '');
@@ -1182,10 +1207,14 @@ async function startServer() {
       res.status(400).json({ error: 'Image must be smaller than 750 KB.' });
       return;
     }
-
-    // Check magic bytes for PNG / JPEG / WebP
-    const isPng = buffer.length > 8 && buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
-    const isJpg = buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    const isPng =
+      buffer.length > 8 &&
+      buffer[0] === 0x89 &&
+      buffer[1] === 0x50 &&
+      buffer[2] === 0x4e &&
+      buffer[3] === 0x47;
+    const isJpg =
+      buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
     const isWebp =
       buffer.length > 12 &&
       buffer.slice(0, 4).toString('ascii') === 'RIFF' &&
@@ -1208,7 +1237,77 @@ async function startServer() {
     res.json({ user: toPrivateProfile(user), avatarUrl: user.avatarUrl });
   });
 
-  // Real-time Server-Sent Events stream
+  // Subjects CRUD (YPT-style individual subject timers)
+  app.post('/api/subjects', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.user!;
+    ensureUserDefaults(user);
+    if ((user.subjects?.length || 0) >= 20) {
+      res.status(400).json({ error: 'You can add up to 20 subjects.' });
+      return;
+    }
+    const name = String(req.body?.name || '').trim();
+    const color = String(req.body?.color || '#2563EB').trim().toUpperCase();
+    if (name.length < 1 || name.length > 40) {
+      res.status(400).json({ error: 'Subject name must be between 1 and 40 characters.' });
+      return;
+    }
+    if (!isValidColor(color)) {
+      res.status(400).json({ error: 'Please pick a valid subject color.' });
+      return;
+    }
+    const subject: StoredSubject = {
+      id: `sub_${crypto.randomBytes(5).toString('hex')}`,
+      name,
+      color,
+      createdAt: new Date().toISOString(),
+    };
+    user.subjects!.push(subject);
+    saveDatabase();
+    res.status(201).json({ subject });
+  });
+
+  app.patch('/api/subjects/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.user!;
+    ensureUserDefaults(user);
+    const subject = user.subjects!.find((s) => s.id === req.params.id);
+    if (!subject) {
+      res.status(404).json({ error: 'Subject not found.' });
+      return;
+    }
+    if (typeof req.body?.name === 'string') {
+      const name = req.body.name.trim();
+      if (name.length < 1 || name.length > 40) {
+        res.status(400).json({ error: 'Subject name must be between 1 and 40 characters.' });
+        return;
+      }
+      subject.name = name;
+    }
+    if (typeof req.body?.color === 'string') {
+      const color = req.body.color.trim().toUpperCase();
+      if (!isValidColor(color)) {
+        res.status(400).json({ error: 'Invalid subject color.' });
+        return;
+      }
+      subject.color = color;
+    }
+    saveDatabase();
+    res.json({ subject });
+  });
+
+  app.delete('/api/subjects/:id', requireAuth, (req: AuthedRequest, res) => {
+    const user = req.user!;
+    ensureUserDefaults(user);
+    const before = user.subjects!.length;
+    user.subjects = user.subjects!.filter((s) => s.id !== req.params.id);
+    if (user.subjects.length === before) {
+      res.status(404).json({ error: 'Subject not found.' });
+      return;
+    }
+    saveDatabase();
+    res.json({ ok: true });
+  });
+
+  // SSE stream
   app.get('/api/stream', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     res.setHeader('Content-Type', 'text/event-stream');
@@ -1239,6 +1338,7 @@ async function startServer() {
   app.get('/api/dashboard', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const statsBundle = computeUserStats(user);
+    const subjects = computeUserSubjectsWithStats(user);
 
     const myGroups = db.groups
       .filter((g) => g.members.some((m) => m.userId === user.id))
@@ -1250,9 +1350,17 @@ async function startServer() {
       .map((g) => toGroupSummary(g, user.id))
       .sort((a, b) => b.activeCount - a.activeCount || b.totalStudySeconds - a.totalStudySeconds);
 
-    const myGroupIds = new Set(myGroups.map((g) => g.id));
+    const myGroupMemberIds = new Set<string>();
+    for (const grp of db.groups) {
+      if (grp.members.some((m) => m.userId === user.id)) {
+        for (const m of grp.members) {
+          if (m.userId !== user.id) myGroupMemberIds.add(m.userId);
+        }
+      }
+    }
+
     const livePeers = db.activeSessions
-      .filter((a) => a.userId !== user.id && a.groupId !== null && myGroupIds.has(a.groupId))
+      .filter((a) => myGroupMemberIds.has(a.userId))
       .filter((a) => {
         const peer = db.users.find((u) => u.id === a.userId);
         return Boolean(peer && peer.showLiveStatus);
@@ -1265,6 +1373,7 @@ async function startServer() {
     res.json({
       user: toPrivateProfile(user),
       stats: statsBundle.stats,
+      subjects,
       activeSession: active ? toLiveMemberSession(active) : null,
       myGroups,
       discoverGroups,
@@ -1274,7 +1383,7 @@ async function startServer() {
     });
   });
 
-  // Groups: List
+  // Groups
   app.get('/api/groups', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const myGroups = db.groups
@@ -1290,7 +1399,6 @@ async function startServer() {
     res.json({ myGroups, discoverGroups });
   });
 
-  // Groups: Create
   app.post('/api/groups', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const name = String(req.body?.name || '').trim();
@@ -1331,12 +1439,14 @@ async function startServer() {
     };
 
     db.groups.push(group);
+    if (!user.defaultGroupId) {
+      user.defaultGroupId = group.id;
+    }
     saveDatabase();
     broadcastEvent('group_update', { groupId: group.id }, getGroupAudience(group));
     res.status(201).json({ group: toGroupDetail(group, user.id) });
   });
 
-  // Groups: Join by invite code (must precede :id route)
   app.post('/api/groups/join-by-code', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const rawCode = String(req.body?.inviteCode || '')
@@ -1370,7 +1480,6 @@ async function startServer() {
     res.json({ group: toGroupDetail(group, user.id) });
   });
 
-  // Groups: Detail (strict privacy enforcement for private groups)
   app.get('/api/groups/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const group = db.groups.find((g) => g.id === req.params.id);
@@ -1388,7 +1497,6 @@ async function startServer() {
     res.json({ group: toGroupDetail(group, user.id) });
   });
 
-  // Groups: Update (owner only)
   app.patch('/api/groups/:id', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const group = db.groups.find((g) => g.id === req.params.id);
@@ -1411,25 +1519,32 @@ async function startServer() {
     if (typeof req.body?.description === 'string') {
       group.description = req.body.description.trim().slice(0, 240);
     }
-    if (typeof req.body?.category === 'string' && VALID_CATEGORIES.has(req.body.category as EducationCategory)) {
+    if (
+      typeof req.body?.category === 'string' &&
+      VALID_CATEGORIES.has(req.body.category as EducationCategory)
+    ) {
       group.category = req.body.category as EducationCategory;
     }
-    if (typeof req.body?.visibility === 'string' && VALID_VISIBILITIES.has(req.body.visibility as GroupVisibility)) {
+    if (
+      typeof req.body?.visibility === 'string' &&
+      VALID_VISIBILITIES.has(req.body.visibility as GroupVisibility)
+    ) {
       group.visibility = req.body.visibility as GroupVisibility;
     }
-    if (typeof req.body?.iconMotif === 'string' && VALID_MOTIFS.has(req.body.iconMotif as GroupIconMotif)) {
+    if (
+      typeof req.body?.iconMotif === 'string' &&
+      VALID_MOTIFS.has(req.body.iconMotif as GroupIconMotif)
+    ) {
       group.iconMotif = req.body.iconMotif as GroupIconMotif;
     }
     if (req.body?.regenerateInviteCode === true) {
       group.inviteCode = generateInviteCode();
     }
-
     saveDatabase();
     broadcastEvent('group_update', { groupId: group.id }, getGroupAudience(group));
     res.json({ group: toGroupDetail(group, user.id) });
   });
 
-  // Groups: Join
   app.post('/api/groups/:id/join', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const group = db.groups.find((g) => g.id === req.params.id);
@@ -1444,7 +1559,9 @@ async function startServer() {
     if (group.visibility === 'private') {
       const provided = String(req.body?.inviteCode || '').trim().toUpperCase();
       if (!provided || provided !== group.inviteCode.toUpperCase()) {
-        res.status(403).json({ error: 'A valid invite code is required to join this private group.' });
+        res.status(403).json({
+          error: 'A valid invite code is required to join this private group.',
+        });
         return;
       }
     }
@@ -1458,7 +1575,6 @@ async function startServer() {
     res.json({ group: toGroupDetail(group, user.id) });
   });
 
-  // Groups: Invite / add member by username
   app.post('/api/groups/:id/members', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const group = db.groups.find((g) => g.id === req.params.id);
@@ -1466,8 +1582,7 @@ async function startServer() {
       res.status(404).json({ error: 'Study group not found.' });
       return;
     }
-    const requesterMembership = group.members.find((m) => m.userId === user.id);
-    if (!requesterMembership) {
+    if (!group.members.some((m) => m.userId === user.id)) {
       res.status(403).json({ error: 'Only group members can invite others.' });
       return;
     }
@@ -1494,7 +1609,6 @@ async function startServer() {
     res.status(201).json({ group: toGroupDetail(group, user.id) });
   });
 
-  // Groups: Leave or remove member
   app.delete('/api/groups/:id/members/:memberId', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const group = db.groups.find((g) => g.id === req.params.id);
@@ -1505,13 +1619,11 @@ async function startServer() {
     const targetId = req.params.memberId;
     const isSelf = targetId === user.id;
     const isOwner = group.ownerId === user.id;
-
     if (!isSelf && !isOwner) {
       res.status(403).json({ error: 'Only the group creator can remove other members.' });
       return;
     }
     if (targetId === group.ownerId && group.members.length > 1) {
-      // Transfer ownership cleanly to the next earliest member
       const nextOwner = group.members.find((m) => m.userId !== group.ownerId);
       if (nextOwner) {
         nextOwner.role = 'owner';
@@ -1527,7 +1639,6 @@ async function startServer() {
     res.json({ ok: true, left: isSelf });
   });
 
-  // Students: Minimal public search for inviting
   app.get('/api/students/search', requireAuth, (req: AuthedRequest, res) => {
     const q = String(req.query.q || '').trim().toLowerCase().replace(/^@/, '');
     if (q.length < 1) {
@@ -1549,22 +1660,39 @@ async function startServer() {
     res.json({ students: matches });
   });
 
-  // Sessions: Start live timer
+  // Start live study session (linked to a subject & optional group)
   app.post('/api/sessions/start', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
-    const rawGroupId = req.body?.groupId ? String(req.body.groupId) : null;
-    const subject = String(req.body?.subject || '').trim().slice(0, 80) || 'Focused study';
+    ensureUserDefaults(user);
+
+    const rawGroupId = req.body?.groupId ? String(req.body.groupId) : user.defaultGroupId || null;
+    const rawSubjectId = req.body?.subjectId ? String(req.body.subjectId) : null;
+
+    const matchedSubject = rawSubjectId
+      ? user.subjects?.find((s) => s.id === rawSubjectId) || null
+      : null;
+
+    const subject =
+      matchedSubject?.name ||
+      String(req.body?.subject || '').trim().slice(0, 80) ||
+      'Focused study';
+
+    const requestedColor = String(req.body?.subjectColor || '').trim().toUpperCase();
+    const subjectColor =
+      matchedSubject?.color ||
+      (isValidColor(requestedColor) ? requestedColor : '#4F46E5');
 
     let targetGroup: StoredGroup | null = null;
     if (rawGroupId) {
-      targetGroup = db.groups.find((g) => g.id === rawGroupId) || null;
-      if (!targetGroup || !targetGroup.members.some((m) => m.userId === user.id)) {
+      const candidate = db.groups.find((g) => g.id === rawGroupId) || null;
+      if (candidate && candidate.members.some((m) => m.userId === user.id)) {
+        targetGroup = candidate;
+      } else if (req.body?.groupId) {
         res.status(403).json({ error: 'You must join that group before starting a group session.' });
         return;
       }
     }
 
-    // Stop any previous active session seamlessly so there is only 1 active timer per student
     const existingIdx = db.activeSessions.findIndex((a) => a.userId === user.id);
     if (existingIdx !== -1) {
       const [prev] = db.activeSessions.splice(existingIdx, 1);
@@ -1577,7 +1705,9 @@ async function startServer() {
           id: `ses_${crypto.randomBytes(6).toString('hex')}`,
           userId: user.id,
           groupId: prev.groupId,
+          subjectId: prev.subjectId || null,
           subject: prev.subject,
+          subjectColor: prev.subjectColor || '#4F46E5',
           startedAt: prev.startedAt,
           endedAt: new Date().toISOString(),
           durationSeconds,
@@ -1589,7 +1719,9 @@ async function startServer() {
       id: `act_${crypto.randomBytes(6).toString('hex')}`,
       userId: user.id,
       groupId: targetGroup ? targetGroup.id : null,
+      subjectId: matchedSubject?.id || rawSubjectId,
       subject,
+      subjectColor,
       startedAt: new Date().toISOString(),
     };
     db.activeSessions.push(active);
@@ -1604,7 +1736,6 @@ async function startServer() {
     res.status(201).json({ activeSession: liveSession });
   });
 
-  // Sessions: Stop live timer & record completed session
   app.post('/api/sessions/stop', requireAuth, (req: AuthedRequest, res) => {
     const user = req.user!;
     const idx = db.activeSessions.findIndex((a) => a.userId === user.id);
@@ -1628,7 +1759,9 @@ async function startServer() {
       id: `ses_${crypto.randomBytes(6).toString('hex')}`,
       userId: user.id,
       groupId: active.groupId,
+      subjectId: active.subjectId || null,
       subject: active.subject,
+      subjectColor: active.subjectColor || '#4F46E5',
       startedAt: active.startedAt,
       endedAt,
       durationSeconds,
@@ -1653,13 +1786,10 @@ async function startServer() {
     });
   });
 
-  // Sessions: Complete personal history & stats
   app.get('/api/sessions', requireAuth, (req: AuthedRequest, res) => {
-    const bundle = computeUserStats(req.user!);
-    res.json(bundle);
+    res.json(computeUserStats(req.user!));
   });
 
-  // Catch-all for unknown /api routes
   app.all('/api/*', (_req, res) => {
     res.status(404).json({ error: 'API endpoint not found.' });
   });

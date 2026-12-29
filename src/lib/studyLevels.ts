@@ -10,27 +10,27 @@ export interface EducationCategoryOption {
 export const EDUCATION_CATEGORIES: EducationCategoryOption[] = [
   {
     id: 'school',
-    label: 'School Classes',
+    label: 'School (CBSE / ICSE / State)',
     shortLabel: 'School',
-    description: 'Grades 6–12, boards, and daily homework',
+    description: 'Classes 6–12, boards, and daily homework',
   },
   {
     id: 'college',
     label: 'College & University',
     shortLabel: 'College',
-    description: 'Undergraduate, postgraduate, and research',
+    description: 'UG, PG, semesters, and research',
   },
   {
     id: 'competitive_exams',
-    label: 'Competitive Exams',
+    label: 'NEET / JEE / UPSC / SSC',
     shortLabel: 'Exams',
-    description: 'Medical, engineering, civil services, SAT, GRE',
+    description: 'Competitive & entrance exam preparation',
   },
   {
     id: 'skills',
-    label: 'Languages & Skills',
+    label: 'Coding & Skills',
     shortLabel: 'Skills',
-    description: 'Coding, design, certifications, self-study',
+    description: 'Programming, design, languages, self-study',
   },
 ];
 
@@ -38,7 +38,7 @@ export const CATEGORY_LABELS: Record<EducationCategory, string> = {
   school: 'School Classes',
   college: 'College & University',
   competitive_exams: 'Competitive Exams',
-  skills: 'Languages & Skills',
+  skills: 'Coding & Skills',
 };
 
 export const CATEGORY_SHORT_LABELS: Record<EducationCategory, string> = {
@@ -47,6 +47,17 @@ export const CATEGORY_SHORT_LABELS: Record<EducationCategory, string> = {
   competitive_exams: 'Exams',
   skills: 'Skills',
 };
+
+export const SUBJECT_COLORS = [
+  { hex: '#2563EB', label: 'Cobalt Blue' },
+  { hex: '#4F46E5', label: 'Indigo' },
+  { hex: '#7C3AED', label: 'Iris Purple' },
+  { hex: '#0284C7', label: 'Sky Blue' },
+  { hex: '#0D9488', label: 'Calm Teal' },
+  { hex: '#6366F1', label: 'Periwinkle' },
+  { hex: '#9333EA', label: 'Violet' },
+  { hex: '#E11D48', label: 'Soft Rose' },
+];
 
 export const GROUP_ICON_MOTIFS: Array<{
   id: GroupIconMotif;
@@ -65,22 +76,22 @@ export const GROUP_ICON_MOTIFS: Array<{
 export const AVATAR_PRESETS = [
   {
     id: 'student-1',
-    label: 'Maya',
+    label: 'Portrait 1',
     url: '/src/assets/images/avatar_student_1_1798548192203.jpg',
   },
   {
     id: 'student-2',
-    label: 'Daniel',
+    label: 'Portrait 2',
     url: '/src/assets/images/avatar_student_2_1798548192359.jpg',
   },
   {
     id: 'student-3',
-    label: 'Elena',
+    label: 'Portrait 3',
     url: '/src/assets/images/avatar_student_3_1798548192226.jpg',
   },
   {
     id: 'student-4',
-    label: 'Rohan',
+    label: 'Portrait 4',
     url: '/src/assets/images/avatar_student_4_1798548193283.jpg',
   },
 ];
@@ -183,6 +194,18 @@ export function getGroupLevelInfo(totalStudySeconds: number) {
   };
 }
 
+export function getDDayLabel(examDate: string): string | null {
+  if (!examDate) return null;
+  const target = new Date(`${examDate}T00:00:00`);
+  if (Number.isNaN(target.getTime())) return null;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const diffDays = Math.round((target.getTime() - today.getTime()) / (24 * 3600 * 1000));
+  if (diffDays > 0) return `D-${diffDays}`;
+  if (diffDays === 0) return 'D-Day';
+  return `D+${Math.abs(diffDays)}`;
+}
+
 export function formatDurationShort(totalSeconds: number): string {
   const s = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(s / 3600);
@@ -224,5 +247,9 @@ export function formatSessionDate(iso: string): string {
   yesterday.setDate(today.getDate() - 1);
   if (date.toDateString() === today.toDateString()) return 'Today';
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
-  return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined });
+  return date.toLocaleDateString([], {
+    month: 'short',
+    day: 'numeric',
+    year: date.getFullYear() !== today.getFullYear() ? 'numeric' : undefined,
+  });
 }

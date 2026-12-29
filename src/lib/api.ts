@@ -10,6 +10,7 @@ import type {
   StudentPrivateProfile,
   StudentPublicProfile,
   StudySessionRecord,
+  SubjectItem,
 } from '../types';
 
 let memoryToken: string | null = null;
@@ -115,6 +116,9 @@ export const api = {
     avatarUrl?: string;
     showLiveStatus?: boolean;
     dailyGoalMinutes?: number;
+    examTitle?: string;
+    examDate?: string;
+    defaultGroupId?: string | null;
   }) {
     return request<{ user: StudentPrivateProfile }>('/api/profile', {
       method: 'PATCH',
@@ -126,6 +130,27 @@ export const api = {
     return request<{ user: StudentPrivateProfile; avatarUrl: string }>(
       '/api/profile/avatar',
       { method: 'POST', body: JSON.stringify({ imageDataUrl }) }
+    );
+  },
+
+  async createSubject(payload: { name: string; color: string }) {
+    return request<{ subject: SubjectItem }>('/api/subjects', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateSubject(subjectId: string, payload: { name?: string; color?: string }) {
+    return request<{ subject: SubjectItem }>(
+      `/api/subjects/${encodeURIComponent(subjectId)}`,
+      { method: 'PATCH', body: JSON.stringify(payload) }
+    );
+  },
+
+  async deleteSubject(subjectId: string) {
+    return request<{ ok: boolean }>(
+      `/api/subjects/${encodeURIComponent(subjectId)}`,
+      { method: 'DELETE' }
     );
   },
 
@@ -207,7 +232,12 @@ export const api = {
     );
   },
 
-  async startSession(payload: { groupId: string | null; subject: string }) {
+  async startSession(payload: {
+    groupId: string | null;
+    subject: string;
+    subjectId?: string | null;
+    subjectColor?: string;
+  }) {
     return request<{ activeSession: LiveMemberSession }>('/api/sessions/start', {
       method: 'POST',
       body: JSON.stringify(payload),
