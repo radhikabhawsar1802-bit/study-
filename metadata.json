@@ -1,0 +1,6 @@
+{
+  "name": "StudySphere",
+  "description": "A peaceful social study community app for students to form public and private study groups, evolve group emblems through cumulative study hours, run live study timers together, and track daily, weekly, and monthly progress.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

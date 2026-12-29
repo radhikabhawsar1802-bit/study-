@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="StudySphere">
+  <defs>
+    <linearGradient id="ss-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" />
+      <stop offset="55%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#7C3AED" />
+    </linearGradient>
+    <linearGradient id="ss-core" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" />
+      <stop offset="100%" stop-color="#DDD6FE" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#ss-bg)" />
+  <circle cx="256" cy="256" r="144" fill="none" stroke="#FFFFFF" stroke-width="28" stroke-opacity="0.95" />
+  <circle cx="256" cy="256" r="60" fill="url(#ss-core)" />
+  <circle cx="364" cy="158" r="29" fill="#BAE6FD" />
+  <circle cx="144" cy="348" r="18" fill="#C4B5FD" fill-opacity="0.9" />
+</svg>
